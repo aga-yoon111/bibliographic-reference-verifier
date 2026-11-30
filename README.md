@@ -1,8 +1,8 @@
-### Bibliographic Reference Verifier
+# Bibliographic Reference Verifier
 
 Tool that reads a BibTeX file, checks each reference against academic databases (Crossref and OpenAlex), and generates a new, enriched .bib file while preserving the original.
 
-### Modules
+## Modules
 
 | Module | Responsible | Status |
 | --- | --- | --- |
