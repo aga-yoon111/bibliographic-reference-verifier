@@ -1,0 +1,5 @@
+# Periódicos considerados predatórios (blacklist).
+# Um nome de periódico OU um ISSN por linha. Linhas com # são ignoradas.
+# Exemplo:
+# International Journal of Exemplo Science
+# 1234-5678

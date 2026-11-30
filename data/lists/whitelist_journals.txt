@@ -1,0 +1,2 @@
+# Periódicos confiáveis (whitelist).
+# Um nome de periódico OU um ISSN por linha. Linhas com # são ignoradas.
