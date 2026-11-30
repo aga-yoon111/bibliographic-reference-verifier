@@ -7,7 +7,7 @@ Tool that reads a BibTeX file, checks each reference against academic databases 
 | Module | Responsible | Status |
 | --- | --- | --- |
 | BibTeX Processing | Ágata | ✅ Done |
-| Academic APIs | Aryane | 🚧 In progress |
+| Academic APIs | Aryane | ✅ Done |
 | Verification and Enrichment | Isa Pietra | ✅ Done |
 | Tests, Reports and Interface | Otávio | 🚧 In progress |
 
