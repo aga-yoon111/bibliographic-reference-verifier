@@ -99,6 +99,91 @@ Responsible for reading, processing and writing BibTeX bibliographic references.
 
 ---
 
+# Academic APIs Module
+
+Responsible for connecting the system to academic databases, retrieving bibliographic metadata and providing possible publication matches for the verification module.
+
+### Features
+
+- Connects to the Crossref API.
+- Searches publications by DOI.
+- Searches publications by title, author and year.
+- Retrieves bibliographic metadata from academic records.
+- Connects to the OpenAlex API.
+- Searches for publications using complementary academic data.
+- Organizes API results into a standardized format.
+- Provides possible publication matches for the verification module.
+
+### Main Functions
+
+#### query_by_doi(doi)
+
+*Input:*
+- DOI of the publication.
+
+*Output:*
+- Bibliographic metadata retrieved from Crossref.
+- A dictionary containing the publication information, or None if no record is found.
+
+#### query_by_title(title, authors=None, year=None, rows=5)
+
+*Input:*
+- title: publication title.
+- authors: optional list of author names.
+- year: optional publication year.
+- rows: maximum number of results to retrieve.
+
+*Output:*
+- A list of possible publication matches retrieved from Crossref.
+
+#### OpenAlex Queries
+
+The OpenAlex module provides complementary searches for academic publications and retrieves metadata from matching records.
+
+*Input:*
+- DOI or available publication information, such as title, authors and year.
+
+*Output:*
+- A list of possible publication records containing available bibliographic metadata.
+
+### Standardized API Results
+
+The results from Crossref and OpenAlex are organized by reference key, allowing the verification module to process the information from both databases.
+
+Example:
+
+```python
+api_results = {
+    "silva2020": {
+        "crossref": [...],
+        "openalex": [...]
+    }
+}
+```
+
+### Output
+
+The module returns possible publication records containing available information such as:
+
+- Title
+- Authors
+- Publication year
+- DOI
+- Journal or publication venue
+- Volume
+- Issue
+- Pages
+
+The retrieved records are passed to the Verification and Enrichment Module, which compares them with the original references and determines whether corrections or further review are necessary.
+
+### Important Considerations
+
+- Crossref and OpenAlex are the initial academic data sources.
+- API results are candidates for verification and are not automatically considered correct.
+- Metadata availability depends on the records provided by each database.
+- Additional academic databases may be integrated in future versions.
+
+
 # Verification and Enrichment Module
 
 Responsible for comparing each reference with the records returned by the academic APIs, deciding what is correct, what can be fixed and what needs human review.
