@@ -1,68 +1,68 @@
-from pathlib import Path #biblioteca que ajuda a acessar e manipular arquivos e pastas
-from typing import Any #ajuda a trabalhar com anotações de tipo. nesse caso, o Any retorna qualquer tipo de dado sem especificar qual.
+from pathlib import Path #library that helps access and manipulate files and folders
+from typing import Any #helps work with type annotations. In this case, Any accepts any data type without specifying which one.
 
 import bibtexparser
 
-class BibtexReadError(Exception): #cria uma classe com nome e tipo Exception, que já existe no python
-    """Erro relacionado à leitura de um arquivo Bibtex.""" #docstring que explica o que a classe faz
-    pass #ainda não tem função
+class BibtexReadError(Exception): #creates a class named BibtexReadError of type Exception, which already exists in Python
+    """Error related to reading a BibTeX file.""" #docstring that explains what the class does
+    pass #does not have a function yet
 
-def load_bibtex_file( #função "carregar arquivos bibtex"
+def load_bibtex_file( #function "load BibTeX files"
         file_path: str | Path) -> tuple[Any, list[dict[str, Any]]]:
-                      #ou    #retorna         #lista de dicionarios
-    path = Path(file_path) #aqui converto o caminho que recebo em objeto tipo Path
+                      #or    #returns         #list of dictionaries
+    path = Path(file_path) #here I convert the path I receive into a Path object
 
 
-            #extensão do arquivo em minústiculo, tipo .bib
-    if path.suffix.lower()!=".bib": #verficar se é arquivo bibtex mesmo
+            #file extension in lowercase, such as .bib
+    if path.suffix.lower()!=".bib": #check whether it is actually a BibTeX file
         raise ValueError(
-            "O arquivo precisa possuir a extensão .bib :(("
+            "The file must have the extension .bib :(("
         )
 
-    
-    #verificar se arquivo existe e corresponde
+
+    #check whether the file exists and matches
     if not path.is_file():
         raise FileNotFoundError(
-            f"Arquivo não encontrado: {path}"
+            f"File not found: {path}"
         )
 
 
-    try:                        #parse=interpretar/analisar, então usar bibtextparser para interpretar arquivo e guardar o resultado na variável library
-        library = bibtexparser.parse_file( #ler o arquivo usando o bibtexparser
+    try:                        #parse = interpret/analyze, so use bibtexparser to interpret the file and store the result in the library variable
+        library = bibtexparser.parse_file( #read the file using bibtexparser
             str(path),
             encoding = "utf-8"
         )  
-    except Exception as error: #caso dê errado
+    except Exception as error: #if something goes wrong
         raise BibtexReadError(
-            f"Não foi possível interpretar o arquivo: {error}") from error
+            f"Unable to interpret the file: {error}") from error
 
-    if library.failed_blocks: #ver se existem blocos que não puderam ser interpretados
-        errors = [] #block =bloco atual que não pode ser interpretado
+    if library.failed_blocks: #check whether there are blocks that could not be parsed
+        errors = [] #block = current block that could not be parsed
         for block in library.failed_blocks:
             errors.append(
-                f"Linha {block.start_line}: {block.error}"
-            )                  #indica em qual linha o bloco começa
+                f"Line {block.start_line}: {block.error}"
+            )                  #indicates which line the block starts on
         raise BibtexReadError(
-            "O arquivo possui entradas com problemas:\n" +"\n".join(errors))
+            "The file contains entries with issues:\n" +"\n".join(errors))
 
-    if not library.entries: #verifica se existem referencias
-        raise BibtexReadError("Nenhuma referência bibliográfica foi encontrada.")
-    
-    records = [] #lista pra armazenar registros organizadinhos
-        #entrada
-    for entry in library.entries: #percorre entradas = referencias
+    if not library.entries: #check whether there are references
+        raise BibtexReadError("No bibliographic reference was found.")
 
-        fields = {} #organizar campos em um dicio
+    records = [] #list to store neatly organized records
+        #entry
+    for entry in library.entries: #iterate through entries = references
 
-        for field in entry.fields:#percorre os campos de CADA referência
+        fields = {} #organize fields in a dictionary
+
+        for field in entry.fields:#iterate through the fields of EACH reference
             fields[field.key] = str(field.value) 
-        
-        record = { #organizar registros
+
+        record = { #organize records
             "key": entry.key,
             "entry_type": entry.entry_type,
             "fields": fields
         }  
-        
-        records.append(record)  #colocar registro na lista
-        
-    return library, records #retorna arquivo bibtex interpretado e lista com dicionários 
+
+        records.append(record)  #add record to the list
+
+    return library, records #returns the parsed BibTeX file and the list of dictionaries
