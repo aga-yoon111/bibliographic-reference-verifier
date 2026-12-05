@@ -1,16 +1,7 @@
 """
-Comparação de metadados entre a referência original e um candidato da API.
+Metadata comparison between the original reference and an API candidate.
 
-Todo verificador devolve um dicionário no mesmo formato ("resultado de checagem"):
-
-    {
-        "field":     "title",
-        "status":    "match" | "minor_difference" | "mismatch"
-                     | "missing_original" | "missing_candidate" | "invalid",
-        "score":     0.0 a 1.0,
-        "original":  valor da referência,
-        "suggested": valor encontrado na API,
-    }
+Every verifier returns a dictionary in the same format ("check result"):
 """
 
 import re
@@ -35,11 +26,8 @@ def make_result(field, status, score=0.0, original=None, suggested=None, **extra
     return result
 
 
-# ---------------------------------------------------------------------------
-# Título
-# ---------------------------------------------------------------------------
-
 def check_title(original, candidate):
+    """Compares the reference title against available candidate titles."""
     variants = [v for v in (candidate.get("title_variants") or [candidate.get("title")]) if v]
     if not original:
         return make_result("title", MISSING_ORIGINAL, 0.0, original, variants[0] if variants else None)
@@ -57,11 +45,8 @@ def check_title(original, candidate):
     return make_result("title", status, score, original, best)
 
 
-# ---------------------------------------------------------------------------
-# Ano
-# ---------------------------------------------------------------------------
-
 def check_year(original, candidate):
+    """Verifies and compares publication years."""
     orig, cand = parse_year(original), candidate.get("year")
     if orig is None:
         return make_result("year", MISSING_ORIGINAL, 0.0, original, cand)
@@ -71,17 +56,11 @@ def check_year(original, candidate):
     if diff == 0:
         return make_result("year", MATCH, 1.0, original, cand)
     if diff == 1:
-        # comum: versão online num ano, impressa no seguinte
         return make_result("year", MINOR, 0.7, original, cand)
     return make_result("year", MISMATCH, 0.0, original, cand)
 
 
-# ---------------------------------------------------------------------------
-# Periódico / evento
-# ---------------------------------------------------------------------------
-
 def _is_abbreviation(short, long):
-    """'IEEE Trans. Pattern Anal.' é abreviação de 'IEEE Transactions on Pattern Analysis...'?"""
     s_tokens = normalize_text(short).split()
     l_tokens = [t for t in normalize_text(long).split() if t not in {"of", "on", "the", "and", "for", "in"}]
     if not s_tokens or len(s_tokens) > len(l_tokens):
@@ -94,12 +73,11 @@ def _is_abbreviation(short, long):
             return False
         truncated = truncated or l_tokens[i] != token
         i += 1
-    # exige ao menos uma palavra realmente abreviada e que nenhuma palavra
-    # importante do nome completo tenha ficado sobrando no final
     return truncated and i >= len(l_tokens) - 1
 
 
 def check_venue(fields, candidate):
+    """Validates the publication venue (journal or booktitle)."""
     original = fields.get("journal") or fields.get("booktitle")
     cand = candidate.get("venue")
     if not original:
@@ -116,15 +94,12 @@ def check_venue(fields, candidate):
     return make_result("venue", MISMATCH, score, original, cand)
 
 
-# ---------------------------------------------------------------------------
-# Volume, número, páginas
-# ---------------------------------------------------------------------------
-
 def _digits(value):
     return re.findall(r"\d+", str(value)) if value else []
 
 
 def check_simple_field(field, original, suggested):
+    """Compares simple metadata fields like volume, number, and pages."""
     if field == "pages":
         original_n, suggested = normalize_pages(original), normalize_pages(suggested)
     else:
@@ -137,10 +112,6 @@ def check_simple_field(field, original, suggested):
         else normalize_text(original_n) == normalize_text(suggested)
     return make_result(field, MATCH if same else MISMATCH, 1.0 if same else 0.0, original, suggested)
 
-
-# ---------------------------------------------------------------------------
-# Campos faltantes
-# ---------------------------------------------------------------------------
 
 REQUIRED_FIELDS = {
     "article": ["author", "title", "journal", "year"],
@@ -165,6 +136,7 @@ RECOMMENDED_FIELDS = {
 
 
 def find_missing_fields(entry_type, fields):
+    """Identifies missing required and recommended fields for an entry type."""
     def has(spec):
         return any(str(fields.get(name) or "").strip() for name in spec.split("|"))
 
