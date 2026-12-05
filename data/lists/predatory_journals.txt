@@ -1,5 +1,5 @@
-# Periódicos considerados predatórios (blacklist).
-# Um nome de periódico OU um ISSN por linha. Linhas com # são ignoradas.
-# Exemplo:
-# International Journal of Exemplo Science
+# Journals considered predatory (blacklist).
+# One journal name OR one ISSN per line. Lines starting with # are ignored.
+# Example:
+# International Journal of Example Science
 # 1234-5678
