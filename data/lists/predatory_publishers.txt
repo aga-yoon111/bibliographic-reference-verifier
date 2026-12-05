@@ -1,2 +1,2 @@
-# Editoras consideradas predatórias (blacklist).
-# Um nome de editora por linha. Linhas com # são ignoradas.
+# Publishers considered predatory (blacklist).
+# One publisher name per line. Lines starting with # are ignored.
