@@ -1,15 +1,15 @@
 """
-Converte o que vem das APIs (módulo da Aryane) para um formato único,
-o "candidato padrão", que todos os verificadores usam:
+Converts API responses into a single format,
+the "standard candidate", used by all verifiers:
 
     {
         "source":       "crossref" | "openalex" | ...,
         "title":        str,
-        "title_variants": [str, ...],   # ex.: título e título + subtítulo
+        "title_variants": [str, ...],   # e.g., title and title + subtitle
         "authors":      [{"given": str, "family": str}, ...],
         "year":         int | None,
         "doi":          "10.xxxx/yyyy" | None,
-        "venue":        str | None,     # journal ou booktitle
+        "venue":        str | None,     # journal or booktitle
         "volume":       str | None,
         "number":       str | None,
         "pages":        "123--130" | None,
@@ -21,8 +21,8 @@ o "candidato padrão", que todos os verificadores usam:
         "_normalized":  True,
     }
 
-Se a Aryane já devolver nesse formato, ótimo. Se devolver o JSON bruto
-do Crossref ou do OpenAlex, este módulo converte sozinho.
+If the input is already in this format, great. If it returns raw JSON
+from Crossref or OpenAlex, this module converts it automatically.
 """
 
 from .utils import normalize_doi, normalize_pages, parse_name, parse_year, split_bibtex_authors
@@ -58,8 +58,6 @@ def _crossref_retracted(raw):
     for key in ("updated-by", "update-to"):
         for item in raw.get(key) or []:
             if "retract" in str(item.get("type", "")).lower():
-                # 'updated-by' = este artigo foi retratado;
-                # 'update-to'  = este registro É a nota de retratação
                 return True
     title = str(_first(raw.get("title")) or "")
     return True if title.lower().startswith("retracted") else None
@@ -126,7 +124,7 @@ def _from_openalex(raw):
 
 
 # ---------------------------------------------------------------------------
-# Formato padrão (ou parecido)
+# Standard Format
 # ---------------------------------------------------------------------------
 
 def _authors_from_any(value):
@@ -164,7 +162,7 @@ def _from_standard(raw, source):
 
 
 def normalize_candidate(raw, source=None):
-    """Converte um resultado de API para o candidato padrão (ou None)."""
+    """Converts an API result to a standard candidate (or None)."""
     if not isinstance(raw, dict):
         return None
     if raw.get("_normalized"):
@@ -179,14 +177,14 @@ def normalize_candidate(raw, source=None):
 
 def collect_candidates(api_result):
     """
-    Aceita o resultado da Aryane para UMA referência em qualquer destes formatos
-    e devolve uma lista de candidatos padrão:
+    Accepts results for a SINGLE reference in any of these formats
+    and returns a list of standard candidates:
 
-      - lista de resultados:                 [ {...}, {...} ]
-      - dicionário por fonte:                {"crossref": [...], "openalex": [...]}
-      - resposta bruta do Crossref:          {"message": {"items": [...]}}
+      - list of results:                     [ {...}, {...} ]
+      - dictionary by source:                {"crossref": [...], "openalex": [...]}
+      - raw Crossref response:               {"message": {"items": [...]}}
       - envelope:                            {"results": [...]} / {"items": [...]}
-      - um único resultado:                  {...}
+      - a single result:                     {...}
     """
     if not api_result:
         return []
