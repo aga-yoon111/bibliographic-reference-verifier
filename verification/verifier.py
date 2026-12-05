@@ -1,18 +1,3 @@
-"""
-Ponto de entrada da verificação.
-
-    results = verify_all(records, api_results)
-
-- records: o que o parser da Ágata devolve (lista de referências).
-- api_results: o que a Aryane devolve, organizado pela chave da referência:
-      {"silva2020": [candidato, candidato, ...], ...}
-  ou  {"silva2020": {"crossref": [...], "openalex": [...]}, ...}
-  (ver candidate_adapter.collect_candidates para todos os formatos aceitos)
-
-Retorna {chave: resultado_da_verificacao}. Esse resultado vai para
-enrichment.metadata_enricher.build_approved_updates() e para o relatório do Otávio.
-"""
-
 import json
 
 from .author_checker import check_authors
@@ -33,12 +18,8 @@ REVIEW_MIN_CONFIDENCE = 0.70
 WEIGHTS = {"title": 0.60, "author": 0.25, "year": 0.15}
 
 
-# ---------------------------------------------------------------------------
-# Pontuação de um candidato
-# ---------------------------------------------------------------------------
-
 def score_candidate(fields, candidate):
-    """Confiança (0 a 1) de que o candidato é a mesma publicação da referência."""
+    """Calculates the confidence score (0 to 1) that the candidate matches the reference."""
     title = check_title(fields.get("title"), candidate)
     authors = check_authors(fields.get("author"), candidate.get("authors"))
     year = check_year(fields.get("year"), candidate)
@@ -51,7 +32,6 @@ def score_candidate(fields, candidate):
         total = sum(WEIGHTS[k] for k in usable)
         confidence = sum(WEIGHTS[k] * r["score"] for k, r in usable.items()) / total
 
-    # DOI idêntico + título parecido = praticamente certeza
     orig_doi, cand_doi = normalize_doi(fields.get("doi")), normalize_doi(candidate.get("doi"))
     if orig_doi and orig_doi == cand_doi and title["score"] >= 0.80:
         confidence = max(confidence, 0.97)
@@ -67,10 +47,6 @@ def select_best_candidate(fields, candidates):
     scored.sort(key=lambda item: item[0], reverse=True)
     return scored
 
-
-# ---------------------------------------------------------------------------
-# Verificação de uma referência
-# ---------------------------------------------------------------------------
 
 def _issues_from(checks, doi_target, missing, retraction, venue_quality):
     issues = []
@@ -111,6 +87,7 @@ def _issues_from(checks, doi_target, missing, retraction, venue_quality):
 
 
 def verify_record(record, api_result, lists=None, ranking=None):
+    """Verifies and validates a single bibliographic reference against available candidates."""
     key, entry_type, fields = as_plain_record(record)
     candidates = collect_candidates(api_result)
     missing = find_missing_fields(entry_type, fields)
@@ -155,7 +132,6 @@ def verify_record(record, api_result, lists=None, ranking=None):
         status = NOT_FOUND
         issues.insert(0, "no_reliable_match")
 
-    # retratação ou periódico predatório sempre pedem revisão humana
     if status == VERIFIED and (retraction.get("retracted") or venue_quality["status"] == "blacklisted"):
         status = NEEDS_REVIEW
 
@@ -177,10 +153,7 @@ def verify_record(record, api_result, lists=None, ranking=None):
 
 
 def verify_all(records, api_results, lists=None, ranking=None):
-    """
-    records: lista de referências do parser.
-    api_results: dict {chave: resultado da API} ou lista na MESMA ordem de records.
-    """
+    """Processes and verifies all bibliographic records."""
     results = {}
     for index, record in enumerate(records):
         key = as_plain_record(record)[0]
@@ -191,10 +164,6 @@ def verify_all(records, api_results, lists=None, ranking=None):
         results[key] = verify_record(record, api_result, lists=lists, ranking=ranking)
     return results
 
-
-# ---------------------------------------------------------------------------
-# Saídas para o relatório (Otávio)
-# ---------------------------------------------------------------------------
 
 def summarize(results):
     summary = {VERIFIED: 0, NEEDS_REVIEW: 0, NOT_FOUND: 0, "total": len(results), "issues": {}}
