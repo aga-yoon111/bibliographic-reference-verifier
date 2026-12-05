@@ -1,27 +1,23 @@
 """
-Funções auxiliares usadas por todos os verificadores.
+Helper functions used across all verifiers.
 
-- Normalização de texto (remove LaTeX, acentos, pontuação, caixa).
-- Similaridade entre textos.
-- Normalização e validação de DOI.
-- Leitura de nomes de autores no formato BibTeX.
-- Acesso uniforme aos records vindos do parser (dict ou Entry do bibtexparser v2).
+- Text normalization (removes LaTeX, accents, punctuation, case).
+- Text similarity scoring.
+- DOI normalization and validation.
+- Parsing author names in BibTeX format.
+- Uniform access to records from the parser (dict or bibtexparser v2 Entry).
 """
 
 import re
 import unicodedata
 from difflib import SequenceMatcher
 
-# ---------------------------------------------------------------------------
-# Texto
-# ---------------------------------------------------------------------------
-
 _LATEX_ACCENT = re.compile(r"\\[`'^\"~=.uvHcdbtk]\s*\{?\s*([A-Za-z])\s*\}?")
 _LATEX_CMD = re.compile(r"\\[A-Za-z]+\s*")
 
 
 def strip_latex(text):
-    """Remove comandos LaTeX simples, chaves e acentos escritos em LaTeX."""
+    """Removes simple LaTeX commands, braces, and LaTeX-written accents."""
     if text is None:
         return ""
     text = str(text)
@@ -38,7 +34,7 @@ def remove_accents(text):
 
 
 def normalize_text(text):
-    """Texto comparável: sem LaTeX, sem acento, minúsculo, sem pontuação."""
+    """Comparable text: no LaTeX, no accents, lowercase, no punctuation."""
     text = remove_accents(strip_latex(text)).lower()
     text = re.sub(r"[^a-z0-9]+", " ", text)
     return re.sub(r"\s+", " ", text).strip()
@@ -46,9 +42,9 @@ def normalize_text(text):
 
 def text_similarity(a, b):
     """
-    Similaridade entre 0 e 1.
-    Combina SequenceMatcher (ordem dos caracteres) e Jaccard (palavras),
-    e trata o caso de subtítulo (um título contido no início do outro).
+    Calculates similarity between 0 and 1.
+    Combines SequenceMatcher (character order) and Jaccard (words),
+    handling subtitles (one title starting with another).
     """
     na, nb = normalize_text(a), normalize_text(b)
     if not na or not nb:
@@ -65,15 +61,11 @@ def text_similarity(a, b):
     return round(score, 4)
 
 
-# ---------------------------------------------------------------------------
-# DOI
-# ---------------------------------------------------------------------------
-
 DOI_REGEX = re.compile(r"^10\.\d{4,9}/\S+$")
 
 
 def normalize_doi(doi):
-    """Retorna o DOI no formato '10.xxxx/yyyy' (minúsculo) ou None."""
+    """Returns the DOI in '10.xxxx/yyyy' format (lowercase) or None."""
     if not doi:
         return None
     d = strip_latex(str(doi)).strip().lower()
@@ -87,10 +79,6 @@ def is_valid_doi(doi):
     return bool(doi) and bool(DOI_REGEX.match(doi))
 
 
-# ---------------------------------------------------------------------------
-# Ano e páginas
-# ---------------------------------------------------------------------------
-
 def parse_year(value):
     if value is None:
         return None
@@ -101,7 +89,7 @@ def parse_year(value):
 
 
 def normalize_pages(value):
-    """'123-130', '123 -- 130' e '123–130' viram '123--130'."""
+    """Converts '123-130', '123 -- 130', and '123–130' to '123--130'."""
     if not value:
         return None
     text = strip_latex(str(value))
@@ -109,16 +97,12 @@ def normalize_pages(value):
     return text.strip() or None
 
 
-# ---------------------------------------------------------------------------
-# Autores
-# ---------------------------------------------------------------------------
-
 def _brace_depth_at(text, index):
     return text[:index].count("{") - text[:index].count("}")
 
 
 def split_bibtex_authors(author_field):
-    """Separa 'A and B and C' respeitando chaves ({Silva and Filhos})."""
+    """Splits 'A and B and C' respecting braces ({Silva and Filhos})."""
     if not author_field:
         return []
     text = str(author_field).strip()
@@ -133,9 +117,7 @@ def split_bibtex_authors(author_field):
 
 def parse_name(name):
     """
-    Converte um nome em {'given': ..., 'family': ...}.
-    Aceita 'Sobrenome, Nome', 'Nome Sobrenome', 'van der Berg, Jan'
-    e nomes institucionais entre chaves ({World Health Organization}).
+    Converts a name into {'given': ..., 'family': ...}.
     """
     if isinstance(name, dict):
         return {"given": strip_latex(name.get("given", "")),
@@ -159,7 +141,6 @@ def parse_name(name):
         return {"given": "", "family": ""}
     if len(words) == 1:
         return {"given": "", "family": words[0]}
-    # partículas minúsculas (da, de, van, von) entram no sobrenome
     idx = len(words) - 1
     while idx - 1 > 0 and words[idx - 1][:1].islower():
         idx -= 1
@@ -167,7 +148,7 @@ def parse_name(name):
 
 
 def format_bibtex_authors(authors):
-    """Lista de {'given','family'} -> 'Sobrenome, Nome and Sobrenome, Nome'."""
+    """List of {'given','family'} -> 'Family, Given and Family, Given'."""
     out = []
     for a in authors or []:
         family = (a.get("family") or "").strip()
@@ -175,15 +156,11 @@ def format_bibtex_authors(authors):
         if not family and not given:
             continue
         if " " in family and not given:
-            out.append("{" + family + "}")  # nome institucional
+            out.append("{" + family + "}")
         else:
             out.append(f"{family}, {given}" if given else family)
     return " and ".join(out)
 
-
-# ---------------------------------------------------------------------------
-# Acesso aos records do parser
-# ---------------------------------------------------------------------------
 
 _KEY_NAMES = ("key", "ID", "citation_key", "entry_key", "id")
 _TYPE_NAMES = ("ENTRYTYPE", "entry_type", "entrytype", "type")
@@ -192,11 +169,7 @@ _META = set(_KEY_NAMES) | set(_TYPE_NAMES) | {"fields"}
 
 def as_plain_record(record):
     """
-    Retorna (key, entry_type, fields) de um record, qualquer que seja o formato:
-      - dict do bibtexparser v1: {'ID': ..., 'ENTRYTYPE': ..., 'title': ...}
-      - dict com 'fields': {'key': ..., 'entry_type': ..., 'fields': {...}}
-      - Entry do bibtexparser v2 (atributos key, entry_type, fields_dict)
-    Os nomes dos campos sempre voltam em minúsculo.
+    Returns (key, entry_type, fields) of a record regardless of its format.
     """
     if not isinstance(record, dict) and hasattr(record, "fields_dict"):
         fields = {k.lower(): f.value for k, f in record.fields_dict.items()}
