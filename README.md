@@ -272,18 +272,9 @@ The module is careful on purpose: a wrong "fix" is worse than a missing one.
 | `output/` | Where the new `.bib` file and the reports are saved. |
 | `teste_de_leitura.py` | Quick manual test of the `.bib` reader. |
 
-## 🔭 Roadmap
-
-- [x] Read and write BibTeX files
-- [x] Verification and enrichment with safety rules
-- [x] Crossref and OpenAlex integration
-- [ ] Verification report for the user
-- [ ] More databases: Semantic Scholar, DBLP and arXiv
-- [ ] Web interface with Flask
-
 ## 👥 Team
 
-Project by **Sebastian Lovers** 💜
+Project by **Behring Academy**
 
 | Person | Role | Module |
 | --- | --- | --- |
