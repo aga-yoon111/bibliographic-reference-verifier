@@ -1,9 +1,9 @@
 """
-Verifica se os autores da referência batem com os do candidato e se estão na ordem certa.
+Check whether the authors in the reference match those of the candidate entry and are in the correct order.
 
-Compara principalmente o sobrenome (o prenome costuma vir abreviado no BibTeX).
-Trata sobrenomes compostos brasileiros/portugueses, partículas (da, van, von)
-e o 'and others' do BibTeX.
+Focus primarily on the surnames (given names are often abbreviated in BibTeX).
+Account for compound Brazilian/Portuguese surnames, particles (such as "da," "van," or "von"),
+and the "and others" notation used in BibTeX.
 """
 
 from .metadata_checker import MATCH, MINOR, MISMATCH, MISSING_CANDIDATE, MISSING_ORIGINAL, make_result
@@ -45,7 +45,6 @@ def check_authors(original_field, candidate_authors):
     if truncated:
         original = original[:-1]
 
-    # quantos autores originais existem no candidato (em qualquer posição)
     used, matched = set(), 0
     for person in original:
         for j, cand in enumerate(candidate):
