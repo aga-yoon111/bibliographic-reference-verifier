@@ -1,8 +1,8 @@
 """
-Testes do Módulo 3 (verificação e enriquecimento).
-Rodar a partir da raiz do projeto:
+Module 3 Tests (Verification and Enrichment).
+Run from the project root:
     python -m pytest tests/test_verification.py
-ou  python -m unittest tests.test_verification
+or  python -m unittest tests.test_verification
 """
 
 import unittest
@@ -109,7 +109,7 @@ class TestVerification(unittest.TestCase):
         self.assertEqual(upd["doi"], "10.1000/abc.123")
         self.assertEqual(upd["pages"], "100--120")
         self.assertEqual(upd["x-verification-status"], "corrected")
-        self.assertNotIn("title", upd)  # título original preservado
+        self.assertNotIn("title", upd)
 
     def test_year_corrected_and_original_kept(self):
         rec = record(year="2015", doi="10.1000/abc.123")
