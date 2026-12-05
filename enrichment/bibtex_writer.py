@@ -3,7 +3,7 @@ from copy import deepcopy #function that copies all nested objects inside it wit
 from typing import Any
 
 import bibtexparser
-from bibtexparser.model import Field #imports the Field class, where each field is represented as a Field object with a key and a value
+from bibtexparser.model import Field
 
 class BibtexWriteError(Exception):
     """Error related to generating the BibTeX file."""
@@ -11,11 +11,11 @@ class BibtexWriteError(Exception):
 
 def write_enriched_bibtex(
     library: Any,
-    approved_updates: dict, #dictionary where each key is the citation key (identifier of each reference) 
-    #and the value is another dictionary with fields to update
-    output_path: str | Path, #where the file will be saved, accepts str and Path
-    input_path: str | Path | None=None #path to the original file, it is optional
- ) -> Path:  #the return will be a Path object
+    approved_updates: dict,
+    #the value is another dictionary with fields to update
+    output_path: str | Path,
+    input_path: str | Path | None=None
+ ) -> Path:
     destination = Path(output_path)
 
     #Check whether the destination has the .bib extension
@@ -26,15 +26,15 @@ def write_enriched_bibtex(
 
 
     if input_path is not None: #if the original path was provided
-        source = Path(input_path) #original path
+        source = Path(input_path)
 
-        if destination.resolve()==source.resolve(): #.resolve converts the path into a complete/absolute path
+        if destination.resolve()==source.resolve():
             raise ValueError(
-                "The original file cannot be overwritten." #to ensure that the new file will not replace the old one
+                "The original file cannot be overwritten."
             )
 
 
-    updated_library = deepcopy(library) #copies the original library to avoid modifying the original
+    updated_library = deepcopy(library)
 
     #Organizes the entries by key in a dictionary, where the key of each item is the reference key and the value is the reference (the object)
     entries_by_key = {} #makes it easier to locate references that need to be changed
@@ -42,7 +42,7 @@ def write_enriched_bibtex(
         entries_by_key[entry.key] = entry
 
 
-    unknown_keys = ( #stores keys received for modification but that were not found in the library
+    unknown_keys = (
         set(approved_updates.keys())- set(entries_by_key.keys())   
     )   
                                 #returns elements that are in the first set but not in the second
@@ -57,10 +57,10 @@ def write_enriched_bibtex(
             raise BibtexWriteError(
                 f"Invalid changes for {citation_key}"
             )
-        entry = entries_by_key[citation_key]  #looks for a key that matches citation_key
+        entry = entries_by_key[citation_key]
 
-        for field_name, new_value in changes.items():#iterates through the fields
-            if not isinstance(field_name, str) or not field_name.strip(): #checks whether the field is not text or is empty
+        for field_name, new_value in changes.items():
+            if not isinstance(field_name, str) or not field_name.strip():
                 raise BibtexWriteError(
                     "Invalid field name."
                 )
@@ -81,16 +81,16 @@ def write_enriched_bibtex(
                 continue
 
                         #places the new value in the correct field of the reference
-            entry.set_field( #set_field = method of the entry object, defines a field in the reference
+            entry.set_field(
                 Field(
                     key=field_name,
                     value=value
                 )
             )
 
-    destination.parent.mkdir( #mkdir = method used to create a folder
-        parents=True,#can create parent folders that do not exist yet
-        exist_ok=True #if it already exists, continues normally
+    destination.parent.mkdir(
+        parents=True,
+        exist_ok=True
     )
 
     #writes to a new .bib file
@@ -99,5 +99,5 @@ def write_enriched_bibtex(
         updated_library,
         encoding="utf-8"
     )
-    return destination #returns the path of the new file
+    return destination
 
