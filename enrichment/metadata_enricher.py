@@ -1,29 +1,3 @@
-"""
-Transforma os resultados da verificação em `approved_updates`,
-a estrutura que o writer da Ágata (write_enriched_bibtex) recebe:
-
-    approved_updates = {
-        "silva2020": {
-            "doi": "10.1000/xyz123",              # campo preenchido
-            "year": "2020",                       # campo corrigido
-            "x-original-year": "2019",            # valor antigo preservado
-            "x-verification-status": "corrected",
-            "x-verification-confidence": "0.97",
-            "x-verification-source": "crossref",
-            "x-verification-date": "2026-11-30",
-            "x-verification-issues": "year_mismatch; doi_missing",
-        },
-        ...
-    }
-
-Regra principal: SÓ ALTERA QUANDO HÁ EVIDÊNCIA SUFICIENTE.
-- Preencher campo vazio: confiança >= 0.90.
-- Corrigir campo existente: confiança >= 0.95 e só para campos "seguros".
-- Título e autores nunca são sobrescritos automaticamente (formatação/LaTeX
-  importam); quando divergem, vira sugestão em x-suggested-*.
-- Referência sem correspondência confiável: só recebe campos x- de status.
-"""
-
 from datetime import date
 
 from verification.metadata_checker import MATCH, MISMATCH, MISSING_ORIGINAL
@@ -33,9 +7,7 @@ from verification.verifier import NEEDS_REVIEW, NOT_FOUND, VERIFIED, verify_all
 DEFAULT_POLICY = {
     "fill_min_confidence": 0.90,
     "correct_min_confidence": 0.95,
-    # campos que podem ser PREENCHIDOS quando estão vazios
     "fillable_fields": ["doi", "journal", "booktitle", "volume", "number", "pages", "publisher", "author", "year"],
-    # campos que podem ser CORRIGIDOS quando já existem e divergem
     "correctable_fields": ["year", "volume", "number", "pages", "doi"],
     "add_x_fields": True,
     "keep_original_values": True,
@@ -62,19 +34,21 @@ def _value_for(field, result):
 
 
 def _can_correct(field, result):
-    """Regras extras para corrigir um valor que já existe."""
     check = result["checks"].get(field, {})
     issues = set(result["issues"])
     if field == "doi":
-        # só troca o DOI se o original for inválido ou levar a outro artigo
         return bool({"doi_invalid", "doi_points_to_different_work"} & issues) and \
             "title_mismatch" not in issues
     if field == "year":
-        return check.get("status") == MISMATCH  # diferença de 1 ano vira só sugestão
+        return check.get("status") == MISMATCH
     return check.get("status") == MISMATCH
 
 
 def build_updates_for_record(result, policy=None, today=None):
+    """
+    Transforms verification results into `approved_updates`,
+    the structure received by the writer (write_enriched_bibtex).
+    """
     policy = dict(DEFAULT_POLICY, **(policy or {}))
     fields = result.get("original_fields", {})
     confidence = result.get("confidence", 0.0)
@@ -87,7 +61,7 @@ def build_updates_for_record(result, policy=None, today=None):
     if status in (VERIFIED, NEEDS_REVIEW) and result.get("best_candidate"):
         venue_field = VENUE_FIELD.get(result.get("entry_type"))
 
-        # 1) Preencher campos vazios
+        # 1) Fill empty fields
         if confidence >= policy["fill_min_confidence"]:
             for field in policy["fillable_fields"]:
                 if field in ("journal", "booktitle") and field != venue_field:
@@ -98,7 +72,7 @@ def build_updates_for_record(result, policy=None, today=None):
                 if value and is_empty(field):
                     updates[field] = value
 
-        # 2) Corrigir campos existentes
+        # 2) Correct existing fields
         if confidence >= policy["correct_min_confidence"]:
             for field in policy["correctable_fields"]:
                 value = _value_for(field, result)
@@ -109,7 +83,7 @@ def build_updates_for_record(result, policy=None, today=None):
                     if policy["keep_original_values"]:
                         x_fields[f"x-original-{field}"] = str(fields.get(field))
 
-        # 3) Sugestões para revisão humana (não altera o campo)
+        # 3) Suggestions for human review
         if policy["suggest_on_review"]:
             for field in ("title", "author", "year", "doi", "journal", "booktitle"):
                 check_name = "venue" if field in ("journal", "booktitle") else field
@@ -149,8 +123,7 @@ def build_updates_for_record(result, policy=None, today=None):
 
 def build_approved_updates(verification_results, policy=None, today=None):
     """
-    verification_results: saída de verification.verifier.verify_all().
-    Retorna approved_updates = {chave: {campo: novo_valor}}.
+    Transforms verification results into approved updates.
     """
     approved = {}
     for key, result in verification_results.items():
@@ -161,6 +134,6 @@ def build_approved_updates(verification_results, policy=None, today=None):
 
 
 def verify_and_enrich(records, api_results, lists=None, ranking=None, policy=None):
-    """Atalho para o main.py: retorna (approved_updates, verification_results)."""
+    """Shortcut for main.py: returns (approved_updates, verification_results)."""
     results = verify_all(records, api_results, lists=lists, ranking=ranking)
     return build_approved_updates(results, policy=policy), results
