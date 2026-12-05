@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" role="img" aria-labelledby="t d">
+  <title id="t">How the Bibliographic Reference Verifier works</title>
+  <desc id="d">A .bib file is read by the BibTeX Processing module, searched in Crossref and OpenAlex by the Academic APIs module, verified by the Verification module, and written as a new enriched .bib file. Tests and reports check every step.</desc>
+
+  <defs>
+    <!-- makes the lines slightly wobbly, like a hand-drawn sketch -->
+    <filter id="sketch" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M1 1 L9 5 L1 9" fill="none" stroke="#4B1D6B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="500" rx="18" fill="#FFFFFF" stroke="#E6DDF2" stroke-width="2"/>
+
+  <g font-family="'Segoe Print','Bradley Hand','Comic Sans MS','Chalkboard SE',cursive" fill="#2B1140">
+    <text x="600" y="48" text-anchor="middle" font-size="26" font-weight="700" fill="#4B1D6B">From a messy .bib to a verified one</text>
+
+    <!-- shapes (sketchy) -->
+    <g filter="url(#sketch)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <!-- input file -->
+      <path d="M30 150 h62 l28 28 v82 h-90 z" fill="#FFFFFF" stroke="#4B1D6B"/>
+      <path d="M92 150 v28 h28" fill="#E6DDF2" stroke="#4B1D6B"/>
+
+      <!-- module boxes -->
+      <rect x="175" y="120" width="195" height="150" rx="16" fill="#EFE9F7" stroke="#4B1D6B"/>
+      <rect x="430" y="120" width="195" height="150" rx="16" fill="#F8E8ED" stroke="#7A0C2E"/>
+      <rect x="685" y="120" width="195" height="150" rx="16" fill="#EFE9F7" stroke="#4B1D6B"/>
+      <rect x="940" y="120" width="195" height="150" rx="16" fill="#F8E8ED" stroke="#7A0C2E"/>
+
+      <!-- arrows -->
+      <path d="M125 195 H168" fill="none" stroke="#4B1D6B" marker-end="url(#arrow)"/>
+      <path d="M373 195 H423" fill="none" stroke="#4B1D6B" marker-end="url(#arrow)"/>
+      <path d="M628 195 H678" fill="none" stroke="#4B1D6B" marker-end="url(#arrow)"/>
+      <path d="M883 195 H933" fill="none" stroke="#4B1D6B" marker-end="url(#arrow)"/>
+      <path d="M1037 273 V318" fill="none" stroke="#7A0C2E" marker-end="url(#arrow)"/>
+
+      <!-- output file -->
+      <path d="M985 322 h62 l28 28 v70 h-90 z" fill="#FFFFFF" stroke="#7A0C2E"/>
+      <path d="M1047 322 v28 h28" fill="#F8E8ED" stroke="#7A0C2E"/>
+
+      <!-- tests bar -->
+      <rect x="175" y="440" width="960" height="42" rx="14" fill="none" stroke="#7A0C2E" stroke-width="2.5" stroke-dasharray="10 8"/>
+    </g>
+
+    <!-- input / output labels -->
+    <text x="75" y="226" text-anchor="middle" font-size="19" font-weight="700" fill="#4B1D6B">.bib</text>
+    <text x="75" y="290" text-anchor="middle" font-size="15">your</text>
+    <text x="75" y="310" text-anchor="middle" font-size="15">references</text>
+    <text x="1030" y="395" text-anchor="middle" font-size="19" font-weight="700" fill="#7A0C2E">.bib</text>
+    <text x="960" y="364" text-anchor="end" font-size="15">new enriched</text>
+    <text x="960" y="384" text-anchor="end" font-size="15">file (original</text>
+    <text x="960" y="404" text-anchor="end" font-size="15">is preserved)</text>
+
+    <!-- box 1 -->
+    <text x="272" y="156" text-anchor="middle" font-size="21" font-weight="700" fill="#4B1D6B">1 · Read</text>
+    <text x="272" y="187" text-anchor="middle" font-size="16">BibTeX</text>
+    <text x="272" y="207" text-anchor="middle" font-size="16">Processing</text>
+    <text x="272" y="236" text-anchor="middle" font-size="13" fill="#5B3A78">load_bibtex_file()</text>
+    <text x="272" y="258" text-anchor="middle" font-size="14" fill="#7A0C2E">by Ágata</text>
+
+    <!-- box 2 -->
+    <text x="527" y="156" text-anchor="middle" font-size="21" font-weight="700" fill="#7A0C2E">2 · Search</text>
+    <text x="527" y="187" text-anchor="middle" font-size="16">Academic APIs</text>
+    <text x="527" y="207" text-anchor="middle" font-size="14">Crossref · OpenAlex</text>
+    <text x="527" y="236" text-anchor="middle" font-size="13" fill="#5B3A78">services/</text>
+    <text x="527" y="258" text-anchor="middle" font-size="14" fill="#7A0C2E">by Aryane</text>
+
+    <!-- box 3 -->
+    <text x="782" y="156" text-anchor="middle" font-size="21" font-weight="700" fill="#4B1D6B">3 · Verify</text>
+    <text x="782" y="187" text-anchor="middle" font-size="16">Verification &amp;</text>
+    <text x="782" y="207" text-anchor="middle" font-size="16">Enrichment</text>
+    <text x="782" y="236" text-anchor="middle" font-size="13" fill="#5B3A78">verify_and_enrich()</text>
+    <text x="782" y="258" text-anchor="middle" font-size="14" fill="#7A0C2E">by Isa Pietra</text>
+
+    <!-- box 4 -->
+    <text x="1037" y="156" text-anchor="middle" font-size="21" font-weight="700" fill="#7A0C2E">4 · Write</text>
+    <text x="1037" y="187" text-anchor="middle" font-size="16">BibTeX Writer</text>
+    <text x="1037" y="207" text-anchor="middle" font-size="14">keeps the original</text>
+    <text x="1037" y="236" text-anchor="middle" font-size="12" fill="#5B3A78">write_enriched_bibtex()</text>
+    <text x="1037" y="258" text-anchor="middle" font-size="14" fill="#7A0C2E">by Ágata</text>
+
+    <!-- data passed between steps -->
+    <text x="398" y="300" text-anchor="middle" font-size="15" font-style="italic" fill="#7A0C2E">records</text>
+    <text x="653" y="300" text-anchor="middle" font-size="15" font-style="italic" fill="#7A0C2E">api_results</text>
+    <text x="908" y="300" text-anchor="middle" font-size="15" font-style="italic" fill="#7A0C2E">approved_updates</text>
+
+    <!-- tests bar text -->
+    <text x="655" y="468" text-anchor="middle" font-size="16" fill="#7A0C2E">Tests &amp; reports (Otávio) check every step</text>
+  </g>
+</svg>
