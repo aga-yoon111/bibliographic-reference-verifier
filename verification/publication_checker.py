@@ -1,10 +1,6 @@
 """
-Qualidade da publicação: retratações, periódicos/editoras predatórios,
-whitelists/blacklists e rankings.
-
-As listas ficam em arquivos de texto em data/lists/ (um nome ou ISSN por linha,
-linhas iniciadas com # são comentários). Assim a equipe atualiza as listas
-sem mexer no código.
+Publication quality: retractions, predatory journals/publishers,
+whitelists/blacklists, and rankings.
 """
 
 import csv
@@ -20,15 +16,9 @@ DEFAULT_LIST_FILES = {
 }
 
 
-# ---------------------------------------------------------------------------
-# Retratações
-# ---------------------------------------------------------------------------
-
 def check_retraction(best_candidate, all_candidates=None):
     """
-    Considera retratado se o melhor candidato tiver is_retracted=True.
-    Também olha os demais candidatos com o mesmo DOI (Crossref e OpenAlex
-    nem sempre concordam).
+    Checks if the best candidate or any other candidate with the same DOI is retracted.
     """
     if not best_candidate:
         return {"retracted": None, "sources": []}
@@ -42,20 +32,16 @@ def check_retraction(best_candidate, all_candidates=None):
     return {"retracted": False if known else None, "sources": []}
 
 
-# ---------------------------------------------------------------------------
-# Listas
-# ---------------------------------------------------------------------------
-
 def _normalize_entry(value):
     value = str(value).strip()
     compact = value.replace("-", "").upper()
     if len(compact) == 8 and compact[:7].isdigit():
-        return "issn:" + compact  # ISSN
+        return "issn:" + compact
     return normalize_text(value)
 
 
 def load_list(path):
-    """Lê um .txt (um item por linha) ou .csv (primeira coluna)."""
+    """Loads a .txt (one item per line) or .csv (first column) file into a normalized set."""
     if not path or not os.path.exists(path):
         return set()
     items = set()
@@ -73,14 +59,15 @@ def load_list(path):
 
 
 def load_default_lists(base_dir=DEFAULT_LIST_DIR):
+    """Loads all default venue and publisher quality lists."""
     return {name: load_list(os.path.join(base_dir, filename))
             for name, filename in DEFAULT_LIST_FILES.items()}
 
 
 def check_venue_lists(venue, issns=None, publisher=None, lists=None):
     """
-    Retorna {"status": "blacklisted" | "whitelisted" | "unknown", "reasons": [...]}.
-    A blacklist tem prioridade sobre a whitelist.
+    Checks venue and publisher against blacklists and whitelists.
+    Returns {"status": "blacklisted" | "whitelisted" | "unknown", "reasons": [...]}.
     """
     lists = lists or {}
     venue_keys = {_normalize_entry(venue)} if venue else set()
@@ -99,14 +86,9 @@ def check_venue_lists(venue, issns=None, publisher=None, lists=None):
     return {"status": "unknown", "reasons": []}
 
 
-# ---------------------------------------------------------------------------
-# Rankings
-# ---------------------------------------------------------------------------
-
 def load_ranking(path):
     """
-    CSV com cabeçalho 'issn,rank' (ex.: 1234-5678,Q1 ou A1 do Qualis).
-    Retorna {"issn:12345678": "Q1", ...}.
+    Loads a CSV with 'issn,rank' headers into a dictionary {"issn:12345678": "Q1", ...}.
     """
     ranking = {}
     if not path or not os.path.exists(path):
@@ -119,6 +101,7 @@ def load_ranking(path):
 
 
 def check_ranking(issns, ranking):
+    """Returns the matching rank for a given list of ISSNs."""
     for issn in issns or []:
         rank = (ranking or {}).get(_normalize_entry(issn))
         if rank:
