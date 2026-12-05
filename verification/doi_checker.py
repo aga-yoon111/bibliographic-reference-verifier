@@ -1,10 +1,8 @@
 """
-Verificação do DOI.
+DOI Verification.
 
-1. check_doi(): compara o DOI da referência com o do candidato.
-2. check_doi_target(): verifica se o DOI original aponta para o artigo certo.
-   Para isso, usa o registro que a API retornou AO CONSULTAR O PRÓPRIO DOI
-   (o candidato cujo DOI é igual ao original) e compara título e autores.
+1. check_doi(): compares the reference DOI with the candidate's DOI.
+2. check_doi_target(): verifies whether the original DOI points to the correct article.
 """
 
 from .author_checker import check_authors
@@ -16,6 +14,7 @@ DOI_TARGET_MIN_TITLE = 0.70
 
 
 def check_doi(original, candidate):
+    """Compares the reference DOI with the candidate's DOI."""
     orig = normalize_doi(original)
     cand = normalize_doi(candidate.get("doi"))
     if orig and not is_valid_doi(orig):
@@ -38,11 +37,11 @@ def find_candidate_by_doi(doi, candidates):
 
 def check_doi_target(fields, candidates):
     """
-    Retorna:
-      - status 'match'    -> o DOI leva a um registro com o mesmo título/autores
-      - status 'mismatch' -> o DOI existe, mas leva a OUTRA publicação
-      - status 'missing_candidate' -> nenhuma API devolveu o registro desse DOI
-      - None              -> a referência não tem DOI
+    Returns:
+      - status 'match' -> the DOI leads to a record with the same title/authors
+      - status 'mismatch' -> the DOI exists, but leads to ANOTHER publication
+      - status 'missing_candidate' -> no API returned the record for this DOI
+      - None -> the reference has no DOI
     """
     doi = fields.get("doi")
     if not normalize_doi(doi):
@@ -50,7 +49,7 @@ def check_doi_target(fields, candidates):
     record = find_candidate_by_doi(doi, candidates)
     if record is None:
         return make_result("doi_target", MISSING_CANDIDATE, 0.0, doi, None,
-                           note="O DOI não foi encontrado nas bases consultadas.")
+                           note="DOI not found in the queried databases.")
     title = check_title(fields.get("title"), record)
     authors = check_authors(fields.get("author"), record.get("authors"))
     score = title["score"] if authors["status"] == MISSING_ORIGINAL else 0.75 * title["score"] + 0.25 * authors["score"]
