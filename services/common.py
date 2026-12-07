@@ -13,7 +13,7 @@ from typing import Any
 import requests
 log = logging.getLogger("services")
 
-# email pra API do crossrefe
+# Email address for the Crossref API
 MAILTO = os.environ.get("BIB_MAILTO", "")
 
 USER_AGENT = f"bibliographic-reference-verifier/0.1 (mailto:{MAILTO or 'not-set'})"
@@ -23,14 +23,14 @@ MAX_RETRIES = 4
 
 CACHE_DIR = Path(os.environ.get("BIB_CACHE_DIR", "data/cache"))
 
-# se a variavel BIB_NO_CACHE estiver preenchida, nao usa cache
+# Disable caching if BIB_NO_CACHE is set to a nonempty value
 USE_CACHE = os.environ.get("BIB_NO_CACHE", "") == ""
 
 _session: requests.Session | None = None
 
 
 def _get_session() -> requests.Session:
-    # cria uma sessão só uma vez pra nao ficar abrindo toda hora
+    # Create the session once so it can be reused
     global _session
 
     if _session is None:
@@ -39,9 +39,9 @@ def _get_session() -> requests.Session:
 
     return _session
 
-# parte das requisições e cache
+# Requests and caching
 def _cache_path(url: str, params: dict | None) -> Path:
-    # uso o hash pra cada consulta ter seu proprio arquivo
+    # Use a hash so each query has its own cache file
     raw = url + "?" + json.dumps(params or {}, sort_keys=True)
     return CACHE_DIR / (hashlib.sha1(raw.encode()).hexdigest() + ".json")
 
@@ -51,16 +51,16 @@ def http_get_json(
     params: dict | None = None,
     headers: dict | None = None
 ) -> dict | None:
-    """Busca os dados da API e tenta devolver em json."""
+    """Fetch API data and try to return it as JSON."""
 
     cache_file = _cache_path(url, params)
 
-    # primeiro olha se ja tem essa consulta salva
+    # First check whether this query has already been cached
     if USE_CACHE and cache_file.exists():
         try:
             return json.loads(cache_file.read_text(encoding="utf-8"))
         except Exception:
-            # se o arquivo estiver ruim, só faz a consulta normal
+            # If the cache file is invalid, make the request normally
             pass
 
     for attempt in range(MAX_RETRIES):
@@ -73,14 +73,14 @@ def http_get_json(
             )
 
         except requests.RequestException as err:
-            log.warning("Erro na conexão: %s", err)
+            log.warning("Connection error: %s", err)
 
-            # espera um pouco antes de tentar de novo
+            # Wait briefly before retrying
             time.sleep(2 ** attempt)
             continue
 
         if resp.status_code == 404:
-            # nao encontrou o registro
+            # The record was not found
             _save_cache(cache_file, None)
             return None
 
@@ -88,7 +88,7 @@ def http_get_json(
             wait = float(resp.headers.get("Retry-After", 2 ** attempt))
 
             log.warning(
-                "Erro HTTP %s, tentando novamente em %.0fs",
+                "HTTP %s error, retrying in %.0fs",
                 resp.status_code,
                 wait
             )
@@ -97,26 +97,26 @@ def http_get_json(
             continue
 
         if resp.status_code != 200:
-            log.error("Erro HTTP %s em %s", resp.status_code, url)
+            log.error("HTTP %s error at %s", resp.status_code, url)
             return None
 
         try:
             data = resp.json()
         except ValueError:
-            log.error("A resposta nao veio em json")
+            log.error("The response was not valid JSON")
             return None
 
         _save_cache(cache_file, data)
         return data
 
-    log.error("Nao consegui buscar %s depois de %d tentativas",
+    log.error("Could not fetch %s after %d attempts",
               url, MAX_RETRIES)
 
     return None
 
 
 def _save_cache(path: Path, data: Any) -> None:
-    # salva a resposta pra nao precisar consultar a API de novo
+    # Save the response to avoid querying the API again
     if not USE_CACHE:
         return
 
@@ -129,15 +129,15 @@ def _save_cache(path: Path, data: Any) -> None:
         )
 
     except OSError:
-        # se nao conseguir salvar, continua normalmente
+        # Continue normally if the cache cannot be saved
         pass
 
 
 
-# limpando os dados que vem do bibtex
+# Cleaning data from BibTeX
 
 def clean_title(title: str | None) -> str:
-    """Remove chaves e espaços sobrando do titulo."""
+    """Remove braces and extra whitespace from the title."""
 
     if not title:
         return ""
@@ -147,12 +147,12 @@ def clean_title(title: str | None) -> str:
     return re.sub(r"\s+", " ", title).strip()
 
 
-# regex pra encontrar um DOI mesmo se estiver dentro de uma url
+# Regex for finding a DOI even when it is part of a URL
 _DOI_RE = re.compile(r"10\.\d{4,9}/[^\s\"<>]+", re.IGNORECASE)
 
 
 def clean_doi(value: str | None) -> str | None:
-    """Tenta pegar só o DOI."""
+    """Try to extract just the DOI."""
 
     if not value:
         return None
@@ -162,22 +162,22 @@ def clean_doi(value: str | None) -> str | None:
     if not match:
         return None
 
-    # tira pontuação que pode ter ficado no final
+    # Remove any trailing punctuation
     return match.group(0).rstrip(".,;)").lower()
 
 
 def get_doi_from_fields(fields: dict) -> str | None:
-    # primeiro tenta no campo doi, depois na url
+    # Try the DOI field first, then the URL field
     return clean_doi(fields.get("doi")) or clean_doi(fields.get("url"))
 
 
 def first_author_family(author_field: str | None) -> str | None:
-    """Pega o sobrenome do primeiro autor."""
+    """Get the first author's family name."""
 
     if not author_field:
         return None
 
-    # no bibtex os autores geralmente ficam separados por and
+    # BibTeX authors are usually separated by "and"
     first = re.split(r"\s+and\s+", author_field.strip(), maxsplit=1)[0]
 
     first = clean_title(first)
@@ -191,7 +191,7 @@ def first_author_family(author_field: str | None) -> str | None:
 
 
 def to_int_year(value: Any) -> int | None:
-    # procura um ano entre 1500 e 2099
+    # Look for a year between 1500 and 2099
     match = re.search(r"\b(1[5-9]\d\d|20\d\d)\b", str(value or ""))
 
     if match:
@@ -200,20 +200,20 @@ def to_int_year(value: Any) -> int | None:
     return None
 
 
-# formato que os candidatos precisam seguir
+# Required candidate format
 
 def empty_candidate(source: str, query_type: str) -> dict:
-    """Cria um candidato vazio pra manter o mesmo formato."""
+    """Create an empty candidate to keep the format consistent."""
 
     return {
-        "source": source,             # crossref ou openalex
-        "query_type": query_type,     # doi ou title
+        "source": source,             # crossref or openalex
+        "query_type": query_type,     # doi or title
         "api_score": None,
         "doi": None,
         "title": None,
-        "authors": [],                # lista de autores
+        "authors": [],                # List of authors
         "year": None,
-        "container_title": None,      # revista, livro ou anais
+        "container_title": None,      # Journal, book, or proceedings
         "volume": None,
         "issue": None,
         "pages": None,
@@ -222,6 +222,6 @@ def empty_candidate(source: str, query_type: str) -> dict:
         "type": None,
         "url": None,
         "language": None,
-        "is_retracted": None,         # pode ser true, false ou desconhecido
-        "raw": None,                  # resposta original da api
+        "is_retracted": None,         # Can be true, false, or unknown
+        "raw": None,                  # Original API response
     }

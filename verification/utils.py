@@ -102,7 +102,7 @@ def _brace_depth_at(text, index):
 
 
 def split_bibtex_authors(author_field):
-    """Splits 'A and B and C' respecting braces ({Silva and Filhos})."""
+    """Splits 'A and B and C' respecting braces ({Silva and Sons})."""
     if not author_field:
         return []
     text = str(author_field).strip()

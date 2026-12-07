@@ -98,7 +98,7 @@ class TestCheckers(unittest.TestCase):
 
     def test_blacklist(self):
         lists = {"predatory_journals": {"issn:12345678"}}
-        self.assertEqual(check_venue_lists("Qualquer", ["1234-5678"], None, lists)["status"], "blacklisted")
+        self.assertEqual(check_venue_lists("Any Journal", ["1234-5678"], None, lists)["status"], "blacklisted")
 
 
 class TestVerification(unittest.TestCase):
@@ -119,9 +119,9 @@ class TestVerification(unittest.TestCase):
         self.assertEqual(upd["x-original-year"], "2015")
 
     def test_doi_points_to_other_work(self):
-        other = dict(CROSSREF_ITEM, DOI="10.9999/errado", title=["A Completely Different Paper on Fish"],
-                     author=[{"given": "X", "family": "Peixe"}])
-        rec = record(doi="10.9999/errado")
+        other = dict(CROSSREF_ITEM, DOI="10.9999/wrong", title=["A Completely Different Paper on Fish"],
+                     author=[{"given": "X", "family": "Fish"}])
+        rec = record(doi="10.9999/wrong")
         results = verify_all([rec], {"silva2020": [CROSSREF_ITEM, other]})
         self.assertIn("doi_points_to_different_work", results["silva2020"]["issues"])
 

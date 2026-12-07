@@ -11,7 +11,7 @@ BASE = "https://api.crossref.org/works"
 def _params(extra: dict | None = None) -> dict:
     p = dict(extra or {})
 
-    # email pra API
+    # Email address for the API
     if MAILTO:
         p["mailto"] = MAILTO
 
@@ -25,7 +25,7 @@ def _first(lst):
 
 
 def _year(item: dict) -> int | None:
-    # o ano pode vir em campos diferentes
+    # The year may appear in different fields
     for k in ("issued", "published-print", "published-online", "published"):
         parts = (item.get(k) or {}).get("date-parts") or [[None]]
         if parts and parts[0] and parts[0][0]:
@@ -34,18 +34,18 @@ def _year(item: dict) -> int | None:
 
 
 def _retracted(item: dict) -> bool | None:
-    # verifica se tem algum aviso de retratacao
+    # Check for retraction notices
     for upd in item.get("updated-by") or []:
-        tipo = str(upd.get("type", "")).lower()
-        if tipo in {"retraction", "withdrawal", "removal"}:
+        update_type = str(upd.get("type", "")).lower()
+        if update_type in {"retraction", "withdrawal", "removal"}:
             return True
 
-    # se nao aparecer, nao da pra afirmar que nao foi retratado
+    # No notice does not confirm that the publication has not been retracted
     return None
 
 
 def normalize(item: dict, query_type: str) -> dict:
-    """Organiza os dados que vem do Crossref."""
+    """Organize the data returned by Crossref."""
 
     c = empty_candidate("crossref", query_type)
     c["raw"] = item
@@ -66,7 +66,7 @@ def normalize(item: dict, query_type: str) -> dict:
     c["language"] = item.get("language")
     c["is_retracted"] = _retracted(item)
 
-    # adicionando os autores no formato do projeto
+    # Add authors in the project's format
     for a in item.get("author") or []:
         given, family = a.get("given"), a.get("family")
 
@@ -81,13 +81,13 @@ def normalize(item: dict, query_type: str) -> dict:
 
 
 def query_by_doi(doi: str) -> dict | None:
-    """Busca uma referencia pelo DOI."""
+    """Look up a reference by DOI."""
 
     doi = clean_doi(doi)
     if not doi:
         return None
 
-    # deixa as barras do doi na url
+    # Keep the DOI slashes in the URL
     data = http_get_json(f"{BASE}/{quote(doi, safe='/')}", _params())
 
     if not data or "message" not in data:
@@ -98,7 +98,7 @@ def query_by_doi(doi: str) -> dict | None:
 
 def query_by_title(title: str, authors: str | None = None,
                    year: int | str | None = None, rows: int = 5) -> list[dict]:
-    """Busca pelo titulo e tenta usar o autor pra melhorar os resultados."""
+    """Search by title and use the author to help improve the results."""
 
     title = clean_title(title)
     if not title:
@@ -106,7 +106,7 @@ def query_by_title(title: str, authors: str | None = None,
 
     params = {"query.bibliographic": title, "rows": rows}
 
-    # pega o sobrenome do primeiro autor
+    # Get the first author's family name
     family = first_author_family(authors)
     if family:
         params["query.author"] = family

@@ -270,7 +270,7 @@ The module is careful on purpose: a wrong "fix" is worse than a missing one.
 | `main.py` | Runs the whole flow. |
 | `tests/` | Automatic tests. They protect the rules from being broken by future changes. |
 | `output/` | Where the new `.bib` file and the reports are saved. |
-| `teste_de_leitura.py` | Quick manual test of the `.bib` reader. |
+| `read_bibtex_example.py` | Quick manual test of the `.bib` reader. |
 
 ## 👥 Team
 

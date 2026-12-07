@@ -17,13 +17,13 @@ def _tokens(text):
 
 
 def same_person(original, candidate):
-    """Heurística: os dois nomes representam a mesma pessoa?"""
+    """Heuristic: do the two names represent the same person?"""
     of, cf = normalize_text(original.get("family")), normalize_text(candidate.get("family"))
     if not of or not cf:
         return False
     if of == cf or text_similarity(of, cf) >= 0.88:
         return True
-    # 'Silva, João Pedro' x family='Pedro da Silva' / family='Silva Santos'
+    # 'Silva, João Pedro' versus family='Pedro da Silva' / family='Silva Santos'
     o_family = set(_tokens(of))
     c_full = set(_tokens(f"{candidate.get('given', '')} {candidate.get('family', '')}"))
     c_family = set(_tokens(cf))

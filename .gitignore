@@ -1,21 +1,21 @@
-# Ambiente virtual
+# Virtual environment
 .venv/
 
-# Arquivos Python temporários
+# Temporary Python files
 __pycache__/
 *.py[cod]
 
-# Dados originais do professor
+# Original data from the professor
 data/*
 !data/.gitkeep
 
-# Arquivos gerados
+# Generated files
 output/*
 !output/.gitkeep
 
-# Configurações locais
+# Local configuration
 .env
 .vscode/
 
-# Arquivos temporários
+# Temporary files
 .DS_Store

@@ -11,19 +11,19 @@ BASE = "https://api.openalex.org/works"
 
 
 def _headers() -> dict:
-    # pega a chave do ambiente
+    # Get the API key from the environment
     key = os.environ.get("OPENALEX_API_KEY", "")
 
     if not key:
-        log.warning("OPENALEX_API_KEY não definida: o OpenAlex pode recusar consultas.")
+        log.warning("OPENALEX_API_KEY is not set: OpenAlex may reject requests.")
         return {}
 
-    # vai no header, para nao fica aparecendo na url
+    # Send the key in a header so it does not appear in the URL
     return {"Authorization": f"Bearer {key}"}
 
 
 def _split_name(display_name: str | None) -> tuple[str | None, str | None]:
-    """Tenta separar o nome e o sobrenome."""
+    """Try to separate the given name and family name."""
 
     if not display_name:
         return None, None
@@ -48,7 +48,7 @@ def _pages(biblio: dict) -> str | None:
 
 
 def normalize(item: dict, query_type: str, rank: int | None = None) -> dict:
-    """Organiza os dados do OpenAlex no formato do projeto."""
+    """Organize OpenAlex data in the project's format."""
 
     c = empty_candidate("openalex", query_type)
     c["raw"] = item
@@ -58,7 +58,7 @@ def normalize(item: dict, query_type: str, rank: int | None = None) -> dict:
     c["title"] = clean_title(item.get("title") or item.get("display_name"))
     c["year"] = item.get("publication_year")
 
-    # pegando os dados da revista ou do local de publicacao
+    # Get the journal or publication venue data
     loc = item.get("primary_location") or {}
     src = loc.get("source") or {}
 
@@ -76,7 +76,7 @@ def normalize(item: dict, query_type: str, rank: int | None = None) -> dict:
     c["language"] = item.get("language")
     c["is_retracted"] = item.get("is_retracted")
 
-    # autores
+    # Authors
     for a in item.get("authorships") or []:
         author = a.get("author") or {}
         name = author.get("display_name")
@@ -94,14 +94,14 @@ def normalize(item: dict, query_type: str, rank: int | None = None) -> dict:
 
 
 def query_by_doi(doi: str) -> dict | None:
-    """Busca uma referencia pelo DOI."""
+    """Look up a reference by DOI."""
 
     doi = clean_doi(doi)
 
     if not doi:
         return None
 
-    # consulta usando o doi
+    # Query using the DOI
     data = http_get_json(
         f"{BASE}/doi:{quote(doi, safe='/')}",
         None,
@@ -116,15 +116,15 @@ def query_by_doi(doi: str) -> dict | None:
 
 def query_by_title(title: str, authors: str | None = None,
                    year: int | str | None = None, rows: int = 5) -> list[dict]:
-    """Busca pelo titulo no OpenAlex."""
+    """Search OpenAlex by title."""
 
     title = clean_title(title)
 
     if not title:
         return []
 
-    # a busca por titulo ja retorna resultados relevantes
-    # autor e ano ficam para a comparacao depois
+    # Title search already returns relevant results
+    # The author and year are compared later
     params = {
         "filter": f"title.search:{title.replace(',', ' ')}",
         "per-page": rows
