@@ -4,6 +4,7 @@ import {redo, undo} from "@codemirror/commands";
 import {createEditorState, downloadBlob} from "../static/editor.js";
 import {acceptProposal, changedLines, maintainReference, revertLine, reviewField} from "../static/review.js";
 import {proposalChanges, readFields} from "../static/proposals.js";
+import {SearchQuery, getSearchQuery, setSearchQuery} from "@codemirror/search";
 
 const original = "@article{example,\n  title = {Example},\n  year = {2015}\n}\n";
 const processed = original.replace("2015", "2020");
@@ -69,7 +70,7 @@ test("the original is a display-only block directly below the changed line", asy
     assert.equal(previews.length, 1);
     assert.equal(previews[0].from, state.doc.line(4).from);
     assert.equal(previews[0].spec.block, true);
-    assert.equal(previews[0].spec.side, -2);
+    assert.equal(previews[0].spec.side, -3);
     assert.equal(previews[0].spec.widget.text, "  year = {2015}");
     assert.equal(await downloadBlob(state).text(), processed);
   }
@@ -302,4 +303,92 @@ test("adding annotations after the last field does not mark that field as change
   const lines = changedLines(state.doc, state.field(reviewField).references[0]);
   assert.equal(lines.has(state.doc.line(3).from), false);
   assert.equal(lines.has(state.doc.line(4).from), true);
+});
+
+test("search skips excluded references and updates after keep and undo", () => {
+  const first = original.replace("Example", "Search needle");
+  const second = first.replace("example", "second");
+  let state = createEditorState(first + "\n" + second, [reference(first, {status: "not_found"}), reference(second, {
+    key: "second", from: first.length + 1, to: first.length + 1 + second.trimEnd().length,
+  })]);
+  const view = {get state() { return state; }, dispatch(transaction) { state = state.update(transaction).state; }};
+  view.dispatch({effects: setSearchQuery.of(new SearchQuery({search: "needle"}))});
+  const matches = () => Array.from(getSearchQuery(state).getCursor(state));
+  assert.equal(matches().length, 1);
+  assert.ok(matches()[0].from > first.length);
+  view.dispatch({effects: maintainReference.of("example")});
+  assert.equal(matches().length, 2);
+  assert.equal(undo(view), true);
+  assert.equal(matches().length, 1);
+});
+
+test("search uses current text rather than original comparison rows", () => {
+  let state = stateFor(original.replace("Example", "Changed title"));
+  state = state.update({effects: setSearchQuery.of(new SearchQuery({search: "Example", caseSensitive: true}))}).state;
+  assert.equal(Array.from(getSearchQuery(state).getCursor(state)).length, 0);
+  state = state.update({effects: setSearchQuery.of(new SearchQuery({search: "Changed title"}))}).state;
+  assert.equal(Array.from(getSearchQuery(state).getCursor(state)).length, 1);
+});
+
+test("reference headings are numbered display widgets and never enter downloads", async () => {
+  const state = stateFor();
+  const headings = [];
+  state.field(reviewField).decorations.between(0, state.doc.length, (from, _to, value) => {
+    if (value.spec.widget?.constructor.name === "ReferenceHeading") headings.push({from, heading: value.spec.widget});
+  });
+  assert.equal(headings.length, 1);
+  assert.equal(headings[0].from, 0);
+  assert.equal(headings[0].heading.number, 1);
+  assert.equal(headings[0].heading.key, "example");
+  assert.equal(await downloadBlob(state).text(), processed);
+});
+
+test("cancelling acceptance restores the edited proposal and remains undoable", () => {
+  let state = stateFor(authorProposal.replace("Proposed Author", "Reviewed Author"), {original: authorOriginal.trimEnd()});
+  const view = {get state() { return state; }, dispatch(transaction) { state = state.update(transaction).state; }};
+  assert.equal(acceptProposal(view, "example", "author"), true);
+  const accepted = state.doc.toString();
+  assert.equal(revertLine(view, "example", state.doc.line(2).from), true);
+  const cancelled = state.doc.toString();
+  assert.match(cancelled, /author = \{Original Author\}/);
+  assert.match(cancelled, /x-suggested-author = \{Reviewed Author\}/);
+  assert.equal(undo(view), true);
+  assert.equal(state.doc.toString(), accepted);
+  assert.equal(redo(view), true);
+  assert.equal(state.doc.toString(), cancelled);
+  assert.equal(acceptProposal(view, "example", "author"), true);
+  assert.equal(revertLine(view, "example", state.doc.line(2).from), true);
+  assert.match(state.doc.toString(), /x-suggested-author = \{Reviewed Author\}/);
+});
+
+test("cancelling one acceptance preserves other edits and accepted proposals", () => {
+  const text = authorProposal.replace("{Proposed Author}", "{Proposed Author},\n  x-suggested-year = {2025}");
+  let state = stateFor(text, {original: authorOriginal.trimEnd()});
+  const view = {get state() { return state; }, dispatch(transaction) { state = state.update(transaction).state; }};
+  const from = state.doc.toString().indexOf("Original Author");
+  view.dispatch({changes: {from, to: from + "Original Author".length, insert: "Manual Author"}});
+  assert.equal(acceptProposal(view, "example", "author"), true);
+  assert.equal(acceptProposal(view, "example", "year"), true);
+  assert.equal(revertLine(view, "example", state.doc.line(2).from), true);
+  assert.match(state.doc.toString(), /author = \{Manual Author\}/);
+  assert.match(state.doc.toString(), /x-suggested-author = \{Proposed Author\}/);
+  assert.match(state.doc.toString(), /year = \{2025\}/);
+  assert.doesNotMatch(state.doc.toString(), /x-suggested-year/);
+  const year = readFields(state.doc.toString()).find(field => field.name === "year");
+  assert.equal(revertLine(view, "example", year.nameFrom), true);
+  assert.match(state.doc.toString(), /year = \{2020\}/);
+  assert.match(state.doc.toString(), /x-suggested-year = \{2025\}/);
+});
+
+test("cancelling a proposal for a previously missing field restores only its suggestion", () => {
+  const original = "@article{example,\n  title = {Example}\n}\n";
+  const text = original.replace("title = {Example}", "title = {Example},\n  x-suggested-author = {Proposed Author}");
+  let state = stateFor(text, {original: original.trimEnd()});
+  const view = {get state() { return state; }, dispatch(transaction) { state = state.update(transaction).state; }};
+  assert.equal(acceptProposal(view, "example", "author"), true);
+  const field = readFields(state.doc.toString()).find(item => item.name === "author");
+  assert.equal(revertLine(view, "example", field.nameFrom), true);
+  assert.deepEqual(readFields(state.doc.toString()).map(item => item.name), ["title", "x-suggested-author"]);
+  assert.equal(undo(view), true);
+  assert.deepEqual(readFields(state.doc.toString()).map(item => item.name), ["title", "author"]);
 });

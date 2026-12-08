@@ -146,7 +146,11 @@ The web app accepts files up to 5 MB and 500 references by default. One bibliogr
 
 The editor shows one processed file. Changed lines are green, with their original text always visible directly below in a non-editable red row labeled **(original)**. Changes only to indentation, trailing whitespace, or field separator commas are ignored. Entirely new lines are green without an original row. Removed text appears below the next affected line. Hover over a green line for a small **−** on its left: it restores that field's original value, or removes a newly added field, without reverting other edits. Long values scroll horizontally so code rows keep a consistent height.
 
+Each entry has a small **Reference 1**, **Reference 2**, etc. label above it, using the original upload order and citation key. These labels are display-only and are not downloaded. **Ctrl+F** (Cmd+F on macOS) opens search across the complete current file, including entries outside the visible editor area. Red entries awaiting a keep decision are skipped; maintaining them makes them searchable. Use **Enter** / **Shift+Enter** or **Next** / **Previous** to navigate, and **Esc** to close. Original comparison rows and verification details are display-only and are not searched.
+
 `x-suggested-*` fields are yellow editable proposal lines placed directly below their respective fields. Edit their values directly, then click the compact **Accept** button on the same row. Acceptance updates the real field and removes that suggestion in one undoable action. Until accepted, a proposal stays an annotation in the download and does not change the actual citation field. The editor arranges field order when opening the file; values are preserved. The global **Undo** button reverses actions in order, including edits, accepted proposals, keep decisions, and per-line **−** reverts. Normal undo/redo shortcuts also work.
+
+Clicking **−** on an accepted proposal restores the field's value from before acceptance and brings back the yellow proposal with the exact value you accepted, including your edits to it. Other fields are preserved. Global Undo can reverse that cancellation and restore the accepted state.
 
 Not found references are entirely red and locked, have no original comparison rows, and are excluded from download. Click **Maintain not found reference** below an entry to include it and unlock editing. Keeping an entry does not mark it as verified. Failed online requests are shown as incomplete lookups and do not cause automatic exclusion. Every entry has a non-editable section showing its original citation key, verification status, source, confidence, and issues. The matched publication appears beside these details with its title, authors, year, venue, and DOI/source link. These details describe the automatic check; manual edits and accepted proposals do not rerun verification.
 
@@ -165,6 +169,8 @@ npm test
 ```
 
 `static/app.js` handles upload state, polling, and downloading. `static/editor.js` configures CodeMirror. `static/review.js` tracks reference ranges through edits, compares lines using CodeMirror's diff function, displays review controls, locks pending removals, and filters downloads. `static/proposals.js` reads field boundaries, places proposals below their fields, and copies accepted values without reformatting other fields. `web_document.py` supplies entry ranges, verification details, and the matched publication from the existing parser and report. Rebuild `static/app.bundle.js` after source changes and include the bundle with the Python app. It makes no CDN requests. Third-party license notices are in `static/editor-licenses.txt`.
+
+`static/search.js` configures CodeMirror's search with a compact find panel and filters out references awaiting removal. Search reads the complete document rather than only the rendered lines.
 
 To check actual mouse clicks, typing, and downloads in a headless browser:
 

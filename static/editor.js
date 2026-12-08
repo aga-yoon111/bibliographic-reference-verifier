@@ -3,6 +3,8 @@ import {EditorView, drawSelection, keymap, lineNumbers} from "@codemirror/view";
 import {defaultKeymap, history, historyKeymap, indentWithTab} from "@codemirror/commands";
 import {downloadText, referenceReview} from "./review.js";
 import {arrangeProposals} from "./proposals.js";
+import {referenceSearch} from "./search.js";
+import {searchKeymap} from "@codemirror/search";
 
 const darkTheme = EditorView.theme({
   "&": {height: "100%", color: "#e4ddec", backgroundColor: "#19151f", fontSize: "13px"},
@@ -22,8 +24,9 @@ export function createEditorState(processed, references = [], onUpdate = () => {
     extensions: [
       lineNumbers(), drawSelection(), history(), darkTheme,
       EditorView.contentAttributes.of({"aria-label": "BibTeX editor", spellcheck: "false"}),
-      keymap.of([{key: "Mod-s", run: onSave}, ...defaultKeymap, ...historyKeymap, indentWithTab]),
+      keymap.of([{key: "Mod-s", run: onSave}, ...searchKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
       referenceReview(arranged.references),
+      referenceSearch(),
       EditorView.updateListener.of(onUpdate),
     ],
   });

@@ -46,6 +46,24 @@ export function proposalChanges(doc, reference, field) {
   ].sort((a, b) => a.from - b.from);
 }
 
+export function cancelProposalChanges(doc, reference, field, acceptance) {
+  const fields = readFields(doc.sliceString(reference.from, reference.to), reference.from);
+  const target = fields.find(item => item.name === field);
+  if (!target) return [];
+  const proposalExists = fields.some(item => item.name === `x-suggested-${field}`);
+  if (acceptance.before === null) {
+    return proposalExists ? [{from: target.from, to: target.to, insert: ""}] : [
+      {from: target.nameFrom, to: target.nameTo, insert: `x-suggested-${field}`},
+      {from: target.valueFrom, to: target.valueTo, insert: acceptance.value},
+    ];
+  }
+  if (proposalExists) return [{from: target.valueFrom, to: target.valueTo, insert: acceptance.before}];
+  const indent = doc.lineAt(target.nameFrom).text.match(/^[\t ]*/)[0];
+  const separator = doc.sliceString(target.valueTo, target.to) || ",";
+  return [{from: target.valueFrom, to: target.to,
+    insert: `${acceptance.before}${separator}\n${indent}x-suggested-${field} = ${acceptance.value},`}];
+}
+
 function arrangeFields(text) {
   const fields = readFields(text);
   const proposals = fields.filter(field => field.name.startsWith("x-suggested-"));

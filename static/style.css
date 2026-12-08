@@ -27,6 +27,15 @@ small { display: block; font-size: 11px; color: var(--muted); margin-top: 8px; }
 .editor-actions { display: flex; align-items: center; gap: 8px; }
 .editor-actions button:disabled { cursor: default; }
 .editor { flex: 1; min-height: 0; overflow: hidden; background: var(--panel); container-type: inline-size; }
+.reference-heading { display: flex; align-items: center; gap: 12px; max-width: calc(100cqw - 80px); margin: 0 12px; padding: 6px 10px; border: 1px solid #44344f; border-radius: 4px; background: #251d2f; color: var(--purple); font: 11px/16px system-ui, sans-serif; }
+.reference-heading span { color: var(--muted); overflow-wrap: anywhere; }
+.reference-heading.needs-review { border-color: #99743b; border-left: 3px solid #e7c77c; }
+.reference-heading .review-badge { padding: 1px 7px; border: 1px solid #a27c3e; border-radius: 3px; background: #544021; color: #ffe1a0; font-weight: 700; white-space: nowrap; }
+.file-search { display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: #251d2f; font: 12px system-ui, sans-serif; }
+.file-search input { flex: 1; min-width: 80px; max-width: 420px; height: 28px; padding: 4px 8px; border: 1px solid #675078; border-radius: 3px; background: var(--bg); color: var(--text); }
+.file-search button { height: 28px; padding: 3px 9px; }
+.cm-searchMatch { background: #765c2855; outline: 1px solid #b58d45; }
+.cm-searchMatch-selected { background: #71539d99; outline-color: var(--purple); }
 .statusbar { display: flex; justify-content: space-between; gap: 16px; padding: 7px 18px; border-top: 1px solid var(--border); color: var(--muted); background: #1d1725; font-size: 10px; flex-wrap: wrap; }
 .removed-label { color: #e99aa8; margin-right: 18px; }
 .added-label { color: #9bd1b1; }
@@ -48,6 +57,11 @@ small { display: block; font-size: 11px; color: var(--muted); margin-top: 8px; }
 .matched-reference { border-left: 1px solid var(--border); padding-left: 15px; }
 .matched-reference > div:first-child { color: var(--muted); font-size: 10px; }
 .reference-info button { margin-top: 7px; padding: 4px 8px; font-size: 11px; }
+.reference-info.needs-review { border-left-color: #e7c77c; }
+.reference-summary { color: var(--text); font-size: 12px; }
+.reference-issues { margin-top: 10px; }
+.reference-issues strong { color: #f0d398; font-size: 12px; }
+.reference-issues ul { margin: 5px 0 0; padding-left: 18px; color: #e7c997; font-size: 12px; line-height: 1.8; }
 .message { margin: auto; padding: 32px; text-align: center; max-width: 650px; }
 .message p { color: var(--text); margin-bottom: 10px; }
 .error { color: #f0a5b2; }

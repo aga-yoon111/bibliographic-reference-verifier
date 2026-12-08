@@ -2,6 +2,7 @@ import {EditorView} from "@codemirror/view";
 import {createEditorState, downloadBlob} from "./editor.js";
 import {downloadText} from "./review.js";
 import {undo, undoDepth} from "@codemirror/commands";
+import {openSearchPanel} from "@codemirror/search";
 
 const form = document.querySelector("[data-upload-form]");
 form?.addEventListener("submit", () => {
@@ -68,6 +69,12 @@ if (parent) {
   lastDownload = downloadText(editor.state);
   showPosition(editor.state);
   undoButton?.addEventListener("click", () => { undo(editor); editor.focus(); });
+  window.addEventListener("keydown", event => {
+    if (!event.defaultPrevented && (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "f") {
+      event.preventDefault();
+      openSearchPanel(editor);
+    }
+  });
   document.querySelector("[data-download]").addEventListener("click", event => {
     event.preventDefault();
     download();
