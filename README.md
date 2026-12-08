@@ -1,11 +1,3 @@
-<!--
-  BEFORE PUBLISHING, CONFIRM THESE 3 THINGS (search for "CONFIRM" in this file):
-  1. The command used to run the project (section "Installation & Usage").
-  2. The import paths and the name of the function that queries the APIs (section "Usage Example").
-  3. The file names inside services/ (section "Important Files").
-  You can delete all the "CONFIRM" comments after checking.
--->
-
 <p align="center">
   <img src="assets/logo.png" alt="Bibliographic Reference Verifier logo: a .bib file with a magnifying glass" width="300">
 </p>
@@ -20,7 +12,7 @@
   <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-4B1D6B?logo=python&logoColor=white">
   <img alt="Format BibTeX" src="https://img.shields.io/badge/format-BibTeX-4B1D6B">
   <img alt="Data from Crossref and OpenAlex" src="https://img.shields.io/badge/data-Crossref%20%7C%20OpenAlex-7A0C2E">
-  <img alt="17 tests passing" src="https://img.shields.io/badge/tests-17%20passing-4B1D6B">
+  <img alt="Offline tests" src="https://img.shields.io/badge/tests-offline-4B1D6B">
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-7A0C2E">
   <img alt="Status: in development" src="https://img.shields.io/badge/status-in%20development-7A0C2E">
 </p>
@@ -85,7 +77,7 @@ Reference lists are full of small mistakes that nobody notices: a wrong year, a 
 - The **year** was wrong, so it was corrected to `2020`. The old value is saved in `x-original-year`.
 - The empty fields (**volume, number, pages, publisher**) were filled in.
 - The **title and authors** were left exactly as you wrote them.
-- The `x-verification-*` fields say what was checked, how sure we are (`0.97` = 97%), and where the data came from.
+- The `x-verification-*` fields record the checks, matching score, and evidence source. The score is a heuristic, not a measured probability of correctness.
 
 > The example is simplified, but the output format is real.
 
@@ -124,59 +116,126 @@ git clone https://github.com/aga-yoon111/bibliographic-reference-verifier.git
 cd bibliographic-reference-verifier
 ```
 
-**2. Install the dependencies**
+**2. Create an environment and install the dependencies**
 
 ```bash
-pip install -r requirements.txt
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 ```
 
-**3. Run it**
+**3. Configure the academic sources**
+
+Copy `.env.example` to `.env` and fill in `BIB_MAILTO` and, if available, `OPENALEX_API_KEY`. Both the CLI and web app load this file. Credentials stay on the server and are never sent to the browser.
+
+**4. Run the web interface**
 
 ```bash
-python main.py
+gunicorn 'app:create_app()'
 ```
 
-<!-- CONFIRM: if main.py receives the .bib path as an argument or has a fixed input path, describe it here. -->
-
-Put your `.bib` file in the folder the program reads from, and the new file appears in `output/`.
-
-**4. Check that everything works (optional)**
+Open **http://localhost:8000**. Choose a `.bib` file, wait for the online checks, and review or edit the result in a single dark editor. Gunicorn reads `gunicorn.conf.py` automatically when started from the repository root. It is supported on Linux/macOS; on Windows, use WSL, or use Flask's development server while developing:
 
 ```bash
-pip install pytest
-pytest tests/
+flask --app app:create_app run --no-reload
 ```
 
-If you see `17 passed`, the verification module is working on your machine.
+Automatic reload is disabled because a process owns the background queue. Restart the development server after code changes.
+
+The web app accepts files up to 5 MB and 500 references by default. One bibliography is analyzed at a time, with room for two waiting uploads. A full queue returns a clear busy message.
+
+The editor shows one processed file. Changed lines are green, with their original text always visible directly below in a non-editable red row labeled **(original)**. Changes only to indentation, trailing whitespace, or field separator commas are ignored. Entirely new lines are green without an original row. Removed text appears below the next affected line. Hover over a green line for a small **−** on its left: it restores that field's original value, or removes a newly added field, without reverting other edits. Long values scroll horizontally so code rows keep a consistent height.
+
+`x-suggested-*` fields are yellow editable proposal lines placed directly below their respective fields. Edit their values directly, then click the compact **Accept** button on the same row. Acceptance updates the real field and removes that suggestion in one undoable action. Until accepted, a proposal stays an annotation in the download and does not change the actual citation field. The editor arranges field order when opening the file; values are preserved. The global **Undo** button reverses actions in order, including edits, accepted proposals, keep decisions, and per-line **−** reverts. Normal undo/redo shortcuts also work.
+
+Not found references are entirely red and locked, have no original comparison rows, and are excluded from download. Click **Maintain not found reference** below an entry to include it and unlock editing. Keeping an entry does not mark it as verified. Failed online requests are shown as incomplete lookups and do not cause automatic exclusion. Every entry has a non-editable section showing its original citation key, verification status, source, confidence, and issues. The matched publication appears beside these details with its title, authors, year, venue, and DOI/source link. These details describe the automatic check; manual edits and accepted proposals do not rerun verification.
+
+Edit the current text directly, use normal undo/redo shortcuts, and click **Download .bib** (or Ctrl/Cmd+S) to download the latest editor contents, including maintained references. Review controls and details are excluded. Manual edits and keep decisions stay in the current tab, are not saved on the server, and are downloaded without another validation or online check. Reloading or leaving the page warns about changes that have not been downloaded. The server's original and automatically processed files remain unchanged. Without JavaScript, the download excludes all not found entries that had successful lookups.
+
+A missing match is not proof that a publication does not exist. If provider requests fail, the page shows a small incomplete-results notice; full lookup details remain in the JSON report.
+
+### Editing the frontend
+
+Gunicorn serves a prebuilt local JavaScript bundle, so **Node.js is not required to run or deploy the app**. Only when changing the editor or browser script, use Node.js 20+:
+
+```bash
+npm ci
+npm run build
+npm test
+```
+
+`static/app.js` handles upload state, polling, and downloading. `static/editor.js` configures CodeMirror. `static/review.js` tracks reference ranges through edits, compares lines using CodeMirror's diff function, displays review controls, locks pending removals, and filters downloads. `static/proposals.js` reads field boundaries, places proposals below their fields, and copies accepted values without reformatting other fields. `web_document.py` supplies entry ranges, verification details, and the matched publication from the existing parser and report. Rebuild `static/app.bundle.js` after source changes and include the bundle with the Python app. It makes no CDN requests. Third-party license notices are in `static/editor-licenses.txt`.
+
+To check actual mouse clicks, typing, and downloads in a headless browser:
+
+```bash
+npx playwright install chromium
+npm run test:browser
+```
+
+Alternatively, set `BIB_TEST_BROWSER` to an installed Chrome/Chromium executable. The browser tests run locally using the bundled editor, without Flask or online catalogue requests. They check field editing, preserved line breaks, yellow proposal editing and acceptance, undo, matched-publication links, and exported text.
+
+**5. Or run from the terminal**
+
+```bash
+python main.py references.bib
+python main.py references.bib -o output/references-processed.bib
+```
+
+Without `-o`, output goes to `output/<input-stem>-processed.bib` relative to the current directory. The JSON report is written alongside it. The input is never overwritten.
+
+### Deployment
+
+Deploy this repository as **one Python web service** on Railway or another Linux host:
+
+1. Install `requirements.txt` and use `gunicorn 'app:create_app()'` as the start command.
+2. Set `SECRET_KEY` to a stable random value, configure the academic sources, and set `BIB_COOKIE_SECURE=true` for HTTPS. Generate a secret locally with `python -c 'import secrets; print(secrets.token_hex(32))'`.
+3. Set the health-check path to `/health` and expose the service's `PORT`. The Gunicorn configuration binds to that port, defaulting to 8000 locally.
+4. Exercise upload, waiting status, editing, added/deleted lines, and download through the hosted URL.
+
+Keep **one Gunicorn process**: the application owns one in-process analysis queue. Request threads serve the pages and status checks while a separate analysis thread performs the online lookups. Do not increase `workers` or run multiple instances against the same analysis directory. To scale across processes, move job coordination to an external queue first.
+
+Uploads, results, and job status are stored under `output/analyses/<random-id>/`, outside the public static directory. Files expire 24 hours after completion or failure and are removed during later requests or startup. Only the submitting browser session can access an analysis. The original upload and generated download are fingerprinted; the output is parsed again before publishing. Uploaded text is escaped when displayed.
+
+Unfinished jobs become failed after a restart and require resubmission. Completed analyses remain accessible after a restart only while their storage and session signing key remain available. Hosted storage may be temporary; attach a persistent volume and configure `BIB_ANALYSIS_DIR` if completed files must survive deployments. API cache storage is configured separately through `BIB_CACHE_DIR`.
+
+Configuration:
+
+| Variable | Default / purpose |
+| --- | --- |
+| `SECRET_KEY` | Stable session key for hosting; generated and stored locally if omitted |
+| `OPENALEX_API_KEY` | OpenAlex credential, if required by the provider |
+| `BIB_MAILTO` | Contact email for Crossref |
+| `PORT` | Web port, default `8000` |
+| `BIB_COOKIE_SECURE` | `false` locally; set `true` for HTTPS |
+| `BIB_ANALYSIS_DIR` | Repository's `output/analyses` directory |
+| `BIB_MAX_REFERENCES` | `500` references per upload |
+| `BIB_MAX_PENDING` | `2` waiting analyses, plus the active analysis |
+| `BIB_RETENTION_HOURS` | `24` hours after completion/failure |
+| `BIB_CACHE_DIR` | Repository's `data/cache` directory |
+| `BIB_NO_CACHE` | Any nonempty value disables response caching |
+
+### Tests
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Python tests use small saved responses and temporary folders. They cover verification, the shared pipeline, actual field changes, provider failures, queueing, input/output integrity, session ownership, upload validation, and web downloads. `npm test` additionally checks changed-line previews, line insertion/deletion, undo, reference alignment, locking, maintaining entries, and filtered downloads. Passing these tests does not replace comparison against the professor's manual benchmark.
 
 ## 💡 Usage Example
 
 This is the complete flow in code, from the original file to the enriched one:
 
 ```python
-from parser.bibtex_parser import load_bibtex_file                  # 1
-from enrichment.metadata_enricher import verify_and_enrich         # 3
-from enrichment.bibtex_writer import write_enriched_bibtex         # 4
-from verification.publication_checker import load_default_lists
-from verification.verifier import save_results_json
+from pipeline import process_bibtex
 
-# 1. Read the .bib file
-library, records = load_bibtex_file("references.bib")
-
-# 2. Ask Crossref and OpenAlex about each reference
-api_results = search_references(records)
-
-# 3. Verify everything and decide what can be changed
-approved_updates, results = verify_and_enrich(
-    records, api_results, lists=load_default_lists()
-)
-
-# 4. Save a report and write the new .bib file
-save_results_json(results, "output/verification_report.json")
-write_enriched_bibtex(library, approved_updates, "output/references_enriched.bib", "references.bib")
+result = process_bibtex("references.bib", "output/references-processed.bib")
+print(result["summary"])
+print(result["output_path"])
+print(result["report_path"])
+# result also contains results, changes, warnings, and integrity fingerprints.
 ```
-
-<!-- CONFIRM: the import paths above and the real name of the function that queries the APIs (replace search_references). -->
 
 **What each step does**
 
@@ -206,8 +265,8 @@ The module is careful on purpose: a wrong "fix" is worse than a missing one.
 
 | Situation | What happens |
 | --- | --- |
-| A field is empty and we are at least **90%** sure | The field is filled in. |
-| A field has a different value and we are at least **95%** sure | It is corrected (year, volume, number, pages), and the old value is saved in `x-original-<field>`. |
+| A field is empty and the matching score is at least **0.90** | Eligible fields are filled in. |
+| A field has a different value and the matching score is at least **0.95** | Eligible fields are corrected (year, volume, number, pages), and the old value is saved in `x-original-<field>`. |
 | The DOI is invalid or points to another paper | The DOI is replaced and flagged for review. |
 | The title or the authors look different | **Nothing is changed.** The suggestion goes into `x-suggested-<field>`. |
 | No reliable match was found | Only the status fields are added. |
@@ -242,8 +301,6 @@ The module is careful on purpose: a wrong "fix" is worse than a missing one.
 
 ### Academic APIs (finds the real data)
 
-<!-- CONFIRM: file names inside services/ -->
-
 | File | What it does |
 | --- | --- |
 | `services/crossref.py` | Queries Crossref by DOI, or by title, author and year. |
@@ -267,7 +324,12 @@ The module is careful on purpose: a wrong "fix" is worse than a missing one.
 
 | File | What it does |
 | --- | --- |
-| `main.py` | Runs the whole flow. |
+| `main.py` | Terminal entry point for the shared pipeline. |
+| `pipeline.py` | Runs retrieval, verification, writing, integrity checks, and field comparison. |
+| `app.py` | Flask upload, result, status, and download routes. |
+| `jobs.py` | One background analysis worker, bounded queue, isolated files, and expiry. |
+| `templates/`, `static/` | Minimal dark pages, CSS, and a locally bundled BibTeX review editor. |
+| `gunicorn.conf.py` | One web process with four request threads; reads `PORT`. |
 | `tests/` | Automatic tests. They protect the rules from being broken by future changes. |
 | `output/` | Where the new `.bib` file and the reports are saved. |
 | `read_bibtex_example.py` | Quick manual test of the `.bib` reader. |

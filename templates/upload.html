@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="upload">
+  <h1>Open a bibliography</h1>
+  <p>Check references online, then edit the changes in one file.</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form action="{{ url_for('submit_analysis') }}" method="post" enctype="multipart/form-data" data-upload-form>
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <label for="bibtex-file">BibTeX file</label>
+    <input id="bibtex-file" type="file" name="file" accept=".bib" required>
+    <button type="submit">Check file</button>
+  </form>
+  <small>{{ max_mb }} MB · {{ max_references }} references maximum · Crossref + OpenAlex</small>
+  <small>Reference metadata is sent to these sources for checking. Files expire after {{ retention_hours }} hours.</small>
+</section>
+{% endblock %}

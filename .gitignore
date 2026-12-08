@@ -17,5 +17,8 @@ output/*
 .env
 .vscode/
 
+# Frontend build dependencies
+node_modules/
+
 # Temporary files
 .DS_Store

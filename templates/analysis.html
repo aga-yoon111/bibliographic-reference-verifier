@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ job.filename }} · Reference Verifier{% endblock %}
+{% block content %}
+<section class="workspace">
+  <div class="toolbar">
+    <span class="filename" title="{{ job.filename }}">{{ document.filename if document else job.filename }}</span>
+    {% if document %}<div class="editor-actions"><button type="button" data-undo disabled>Undo</button><a class="button" href="{{ url_for('download', job_id=job.id) }}" data-download>Download .bib</a></div>{% endif %}
+  </div>
+  {% if job.status in ['queued', 'running'] %}
+  <div class="message" data-status-url="{{ url_for('analysis_status', job_id=job.id) }}" role="status" aria-live="polite">
+    <p data-status-message>{{ 'Checking your references…' if job.status == 'running' else 'Queued. Your file will be checked shortly.' }}</p>
+    <small data-connection-message>This page updates automatically.</small>
+  </div>
+  {% elif job.status == 'failed' %}
+  <div class="message error" role="alert"><p>{{ job.error }}</p><a href="{{ url_for('index') }}">Choose another file</a></div>
+  {% elif document %}
+    {% if report.warnings %}<p class="lookup-warning" role="status">Some online lookups failed. Results may be incomplete.</p>{% endif %}
+    <div id="bibtex-editor" class="editor" aria-label="Editable BibTeX comparison"></div>
+    <script id="document-data" type="application/json">{{ document|tojson }}</script>
+    <div class="statusbar">
+      <span><span class="removed-label">Red reference: not found, excluded</span><span class="added-label">Green: changed</span><span class="proposal-label">Yellow: editable proposal</span><span class="original-label">Red “original” row: read only</span></span>
+      <span data-position></span>
+      <span>Edits stay in this tab.</span>
+    </div>
+    <noscript><p class="error">Enable JavaScript to review and maintain references. Download excludes not found references.</p></noscript>
+  {% else %}
+  <div class="message error">The analysis is unavailable. Please upload the file again.</div>
+  {% endif %}
+</section>
+{% endblock %}

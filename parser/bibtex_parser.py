@@ -53,8 +53,12 @@ def load_bibtex_file( #function "load BibTeX files"
     for entry in library.entries: #iterate through entries = references
 
         fields = {} #organize fields in a dictionary
+        field_names = set()
 
         for field in entry.fields:#iterate through the fields of EACH reference
+            if field.key.lower() in field_names:
+                raise BibtexReadError(f"Reference {entry.key} contains a duplicate field: {field.key}")
+            field_names.add(field.key.lower())
             fields[field.key] = str(field.value) 
 
         record = { #organize records

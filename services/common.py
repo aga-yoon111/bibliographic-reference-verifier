@@ -11,6 +11,9 @@ from pathlib import Path
 from typing import Any
 
 import requests
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 log = logging.getLogger("services")
 
 # Email address for the Crossref API
@@ -21,12 +24,16 @@ USER_AGENT = f"bibliographic-reference-verifier/0.1 (mailto:{MAILTO or 'not-set'
 TIMEOUT = 20
 MAX_RETRIES = 4
 
-CACHE_DIR = Path(os.environ.get("BIB_CACHE_DIR", "data/cache"))
+CACHE_DIR = Path(os.environ.get("BIB_CACHE_DIR", str(Path(__file__).resolve().parent.parent / "data/cache")))
 
 # Disable caching if BIB_NO_CACHE is set to a nonempty value
 USE_CACHE = os.environ.get("BIB_NO_CACHE", "") == ""
 
 _session: requests.Session | None = None
+
+
+class ServiceError(Exception):
+    """An online lookup failed, rather than returning no matching records."""
 
 
 def _get_session() -> requests.Session:
@@ -51,7 +58,7 @@ def http_get_json(
     params: dict | None = None,
     headers: dict | None = None
 ) -> dict | None:
-    """Fetch API data and try to return it as JSON."""
+    """Return JSON, return None for a missing record, or raise ServiceError on failure."""
 
     cache_file = _cache_path(url, params)
 
@@ -63,6 +70,7 @@ def http_get_json(
             # If the cache file is invalid, make the request normally
             pass
 
+    last_error = "The provider did not respond"
     for attempt in range(MAX_RETRIES):
         try:
             resp = _get_session().get(
@@ -74,9 +82,11 @@ def http_get_json(
 
         except requests.RequestException as err:
             log.warning("Connection error: %s", err)
+            last_error = "The connection failed or timed out"
 
             # Wait briefly before retrying
-            time.sleep(2 ** attempt)
+            if attempt + 1 < MAX_RETRIES:
+                time.sleep(2 ** attempt)
             continue
 
         if resp.status_code == 404:
@@ -85,7 +95,11 @@ def http_get_json(
             return None
 
         if resp.status_code == 429 or resp.status_code >= 500:
-            wait = float(resp.headers.get("Retry-After", 2 ** attempt))
+            last_error = f"HTTP {resp.status_code} after retries"
+            try:
+                wait = float(resp.headers.get("Retry-After", 2 ** attempt))
+            except (TypeError, ValueError):
+                wait = 2 ** attempt
 
             log.warning(
                 "HTTP %s error, retrying in %.0fs",
@@ -93,18 +107,19 @@ def http_get_json(
                 wait
             )
 
-            time.sleep(min(wait, 30))
+            if attempt + 1 < MAX_RETRIES:
+                time.sleep(max(0, min(wait, 30)))
             continue
 
         if resp.status_code != 200:
             log.error("HTTP %s error at %s", resp.status_code, url)
-            return None
+            raise ServiceError(f"HTTP {resp.status_code}")
 
         try:
             data = resp.json()
         except ValueError:
             log.error("The response was not valid JSON")
-            return None
+            raise ServiceError("The provider returned invalid JSON") from None
 
         _save_cache(cache_file, data)
         return data
@@ -112,7 +127,7 @@ def http_get_json(
     log.error("Could not fetch %s after %d attempts",
               url, MAX_RETRIES)
 
-    return None
+    raise ServiceError(last_error)
 
 
 def _save_cache(path: Path, data: Any) -> None:
