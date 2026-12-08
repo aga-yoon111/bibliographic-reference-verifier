@@ -5,14 +5,15 @@ import bibtexparser
 
 class BibtexReadError(Exception):
     """Error related to reading a BibTeX file.""" 
-    pass #does not have a function yet
+    pass 
 
 def load_bibtex_file(
         file_path: str | Path) -> tuple[Any, list[dict[str, Any]]]:
+            """Reads a BibTeX file and returns its library and entries as dictionaries."""
+            
     path = Path(file_path)
-    """Reads a BibTeX file and returns its library and entries as dictionaries."""
 
-    if path.suffix.lower()!=".bib": #check whether it is actually a BibTeX file
+    if path.suffix.lower()!=".bib": 
         raise ValueError(
             "The file must have the extension .bib :(("
         )
@@ -44,9 +45,9 @@ def load_bibtex_file(
     if not library.entries: 
         raise BibtexReadError("No bibliographic reference was found.")
 
-    records = [] #list to store neatly organized records
+    records = [] 
             
-# Convert parsed entries into the structure used by the project.
+    # Convert parsed entries into the structure used by the project.
     for entry in library.entries: 
 
         fields = {} 
@@ -54,7 +55,7 @@ def load_bibtex_file(
         for field in entry.fields:
             fields[field.key] = str(field.value) 
 
-        record = { #organize records
+        record = { 
             "key": entry.key,
             "entry_type": entry.entry_type,
             "fields": fields
