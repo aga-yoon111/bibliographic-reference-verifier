@@ -25,6 +25,13 @@ function issueLabel(issue) {
   return issueLabels[issue] || issue.replaceAll("_", " ").replace(/^./, character => character.toUpperCase());
 }
 
+function referenceCallout(ref) {
+  if (ref.status === "needs_review") return "Needs review";
+  if (ref.status !== "not_found") return null;
+  if (ref.warnings.length) return "Lookup incomplete";
+  return ref.maintained ? "Not found · kept" : "Not found";
+}
+
 function comparisonLines(text) {
   // Field separator commas are formatting, including those added before annotations.
   for (const field of readFields(text).reverse()) {
@@ -128,8 +135,8 @@ class ReferenceInfo extends WidgetType {
 }
 
 class ReferenceHeading extends WidgetType {
-  constructor(number, key, needsReview) { super(); this.number = number; this.key = key; this.needsReview = needsReview; }
-  eq(other) { return this.number === other.number && this.key === other.key && this.needsReview === other.needsReview; }
+  constructor(number, key, callout) { super(); this.number = number; this.key = key; this.callout = callout; }
+  eq(other) { return this.number === other.number && this.key === other.key && this.callout === other.callout; }
   toDOM() {
     const card = document.createElement("div");
     card.className = "reference-heading";
@@ -138,11 +145,11 @@ class ReferenceHeading extends WidgetType {
     card.setAttribute("aria-level", "2");
     const label = card.appendChild(document.createElement("strong"));
     label.textContent = `Reference ${this.number}`;
-    if (this.needsReview) {
-      card.classList.add("needs-review");
+    if (this.callout) {
+      card.classList.add(this.callout === "Not found" ? "not-found" : "needs-review");
       const badge = card.appendChild(document.createElement("span"));
-      badge.className = "review-badge";
-      badge.textContent = "Needs review";
+      badge.className = "status-badge";
+      badge.textContent = this.callout;
     }
     const key = card.appendChild(document.createElement("span"));
     key.textContent = this.key;
@@ -237,7 +244,7 @@ function reviewState(doc, references) {
   // Insert display blocks before the next line, preserving the real line break.
   const belowLine = position => Math.min(doc.lineAt(position).to + 1, doc.length);
   for (const [index, ref] of references.entries()) {
-    decorations.push(Decoration.widget({widget: new ReferenceHeading(index + 1, ref.key, ref.status === "needs_review"), block: true, side: -1}).range(ref.from));
+    decorations.push(Decoration.widget({widget: new ReferenceHeading(index + 1, ref.key, referenceCallout(ref)), block: true, side: -1}).range(ref.from));
     const proposalLines = new Set();
     if (!pendingRemoval(ref)) {
       const fields = readFields(doc.sliceString(ref.from, ref.to), ref.from);

@@ -130,9 +130,14 @@ Copy `.env.example` to `.env` and fill in `BIB_MAILTO` and, if available, `OPENA
 
 **4. Run the web interface**
 
+After installing the dependencies, run from the repository root:
+
 ```bash
+source .venv/bin/activate
 gunicorn 'app:create_app()'
 ```
+
+The same server runs the backend and serves the frontend; no separate frontend process or Node.js setup is needed. Stop it with **Ctrl+C**.
 
 Open **http://localhost:8000**. Choose a `.bib` file, wait for the online checks, and review or edit the result in a single dark editor. Gunicorn reads `gunicorn.conf.py` automatically when started from the repository root. It is supported on Linux/macOS; on Windows, use WSL, or use Flask's development server while developing:
 

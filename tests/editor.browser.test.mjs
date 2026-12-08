@@ -46,11 +46,15 @@ test("clicking and typing edits the selected field without removing line breaks"
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await mountEditor(page, data);
+    const missingHeading = page.locator(".reference-heading").filter({hasText: "missing"});
+    assert.equal(await missingHeading.locator(".status-badge").innerText(), "Not found");
     const undoButton = page.getByRole("button", {name: "Undo", exact: true});
     assert.equal(await undoButton.isDisabled(), true);
     await page.getByRole("button", {name: "Maintain not found reference"}).click();
+    assert.equal(await missingHeading.locator(".status-badge").innerText(), "Not found · kept");
     assert.equal(await undoButton.isEnabled(), true);
     await undoButton.click();
+    assert.equal(await missingHeading.locator(".status-badge").innerText(), "Not found");
     assert.equal(await page.getByRole("button", {name: "Maintain not found reference"}).count(), 1);
     assert.equal(await undoButton.isDisabled(), true);
     await clickText(page, "author = {Smith, Jane}", "Smith");
@@ -83,7 +87,7 @@ test("inline proposals and per-line revert work without changing row heights", a
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await mountEditor(page, {processed, references, filename: "proposal.bib"});
-    assert.equal(await page.locator(".reference-heading .review-badge").innerText(), "Needs review");
+    assert.equal(await page.locator(".reference-heading .status-badge").innerText(), "Needs review");
     assert.match(await page.locator(".reference-summary").innerText(), /Match Confidence: 96%/);
     assert.deepEqual(await page.getByRole("list", {name: "Issues to review"}).getByRole("listitem").allTextContents(), ["Author count differs"]);
     assert.equal(await page.locator(".reference-proposal").count(), 1);
@@ -148,7 +152,7 @@ test("Ctrl+F finds included entries outside the viewport and headings identify e
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await mountEditor(page, {processed, references, filename: "search.bib"});
-    assert.equal(await page.getByRole("heading", {name: "Reference 1 entry0", exact: true}).count(), 1);
+    assert.equal(await page.getByRole("heading", {name: "Reference 1 Not found entry0", exact: true}).count(), 1);
     assert.equal(await page.locator(".cm-line").filter({hasText: "Distant included needle"}).count(), 0);
     await page.locator(".toolbar").click();
     await page.keyboard.press("Control+f");

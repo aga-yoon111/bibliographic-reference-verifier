@@ -30,7 +30,9 @@ small { display: block; font-size: 11px; color: var(--muted); margin-top: 8px; }
 .reference-heading { display: flex; align-items: center; gap: 12px; max-width: calc(100cqw - 80px); margin: 0 12px; padding: 6px 10px; border: 1px solid #44344f; border-radius: 4px; background: #251d2f; color: var(--purple); font: 11px/16px system-ui, sans-serif; }
 .reference-heading span { color: var(--muted); overflow-wrap: anywhere; }
 .reference-heading.needs-review { border-color: #99743b; border-left: 3px solid #e7c77c; }
-.reference-heading .review-badge { padding: 1px 7px; border: 1px solid #a27c3e; border-radius: 3px; background: #544021; color: #ffe1a0; font-weight: 700; white-space: nowrap; }
+.reference-heading .status-badge { padding: 1px 7px; border: 1px solid #a27c3e; border-radius: 3px; background: #544021; color: #ffe1a0; font-weight: 700; white-space: nowrap; }
+.reference-heading.not-found { border-color: #a75669; border-left: 3px solid #e3869b; }
+.reference-heading.not-found .status-badge { background: #592d38; border-color: #b76076; color: #ffd2db; }
 .file-search { display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: #251d2f; font: 12px system-ui, sans-serif; }
 .file-search input { flex: 1; min-width: 80px; max-width: 420px; height: 28px; padding: 4px 8px; border: 1px solid #675078; border-radius: 3px; background: var(--bg); color: var(--text); }
 .file-search button { height: 28px; padding: 3px 9px; }
