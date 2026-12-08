@@ -177,15 +177,6 @@ npm test
 
 `static/search.js` configures CodeMirror's search with a compact find panel and filters out references awaiting removal. Search reads the complete document rather than only the rendered lines.
 
-To check actual mouse clicks, typing, and downloads in a headless browser:
-
-```bash
-npx playwright install chromium
-npm run test:browser
-```
-
-Alternatively, set `BIB_TEST_BROWSER` to an installed Chrome/Chromium executable. The browser tests run locally using the bundled editor, without Flask or online catalogue requests. They check field editing, preserved line breaks, yellow proposal editing and acceptance, undo, matched-publication links, and exported text.
-
 **5. Or run from the terminal**
 
 ```bash
