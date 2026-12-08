@@ -12,12 +12,10 @@ class BibtexWriteError(Exception):
 def write_enriched_bibtex(
     library: Any,
     approved_updates: dict,
-    #the value is another dictionary with fields to update
     output_path: str | Path,
     input_path: str | Path | None=None
  ) -> Path:
-
-     """Applies approved field updates and writes the resulting library to a BibTeX file."""
+    """Applies approved field updates and writes the resulting library to a BibTeX file."""
      
     destination = Path(output_path)
 
@@ -39,8 +37,8 @@ def write_enriched_bibtex(
 
     updated_library = deepcopy(library)
 
-  # Index entries by citation key for lookup.
-    entries_by_key = {} #makes it easier to locate references that need to be changed
+    # Index entries by citation key for lookup.
+    entries_by_key = {} 
     for entry in updated_library.entries:
         entries_by_key[entry.key] = entry
 
@@ -53,7 +51,7 @@ def write_enriched_bibtex(
         raise BibtexWriteError(
             f"References not found: {unknown_keys}"
         )
-# Apply the approved changes to each entry.
+    # Apply the approved changes to each entry.
     for citation_key, changes in approved_updates.items(): 
         if not isinstance(changes, dict):
             raise BibtexWriteError(
@@ -68,7 +66,7 @@ def write_enriched_bibtex(
                 )
 
             field_name = field_name.strip()
-                                #within, is
+    
             if field_name.lower() in {"key", "entry_type"}:
                 raise BibtexWriteError(
                     f"Changing {field_name} is not allowed."
