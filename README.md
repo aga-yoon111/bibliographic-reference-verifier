@@ -188,19 +188,6 @@ Without `-o`, output goes to `output/<input-stem>-processed.bib` relative to the
 
 ### Deployment
 
-Deploy this repository as **one Python web service** on Railway or another Linux host:
-
-1. Install `requirements.txt` and use `gunicorn 'app:create_app()'` as the start command.
-2. Set `SECRET_KEY` to a stable random value, configure the academic sources, and set `BIB_COOKIE_SECURE=true` for HTTPS. Generate a secret locally with `python -c 'import secrets; print(secrets.token_hex(32))'`.
-3. Set the health-check path to `/health` and expose the service's `PORT`. The Gunicorn configuration binds to that port, defaulting to 8000 locally.
-4. Exercise upload, waiting status, editing, added/deleted lines, and download through the hosted URL.
-
-Keep **one Gunicorn process**: the application owns one in-process analysis queue. Request threads serve the pages and status checks while a separate analysis thread performs the online lookups. Do not increase `workers` or run multiple instances against the same analysis directory. To scale across processes, move job coordination to an external queue first.
-
-Uploads, results, and job status are stored under `output/analyses/<random-id>/`, outside the public static directory. Files expire 24 hours after completion or failure and are removed during later requests or startup. Only the submitting browser session can access an analysis. The original upload and generated download are fingerprinted; the output is parsed again before publishing. Uploaded text is escaped when displayed.
-
-Unfinished jobs become failed after a restart and require resubmission. Completed analyses remain accessible after a restart only while their storage and session signing key remain available. Hosted storage may be temporary; attach a persistent volume and configure `BIB_ANALYSIS_DIR` if completed files must survive deployments. API cache storage is configured separately through `BIB_CACHE_DIR`.
-
 Configuration:
 
 | Variable | Default / purpose |
