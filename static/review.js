@@ -1,6 +1,6 @@
 import {EditorState, StateEffect, StateField, Text} from "@codemirror/state";
 import {Decoration, EditorView, WidgetType} from "@codemirror/view";
-import {presentableDiff} from "@codemirror/merge";
+import {diffArrays} from "diff";
 import {invertedEffects, isolateHistory} from "@codemirror/commands";
 import {cancelProposalChanges, proposalChanges, readFields} from "./proposals.js";
 
@@ -32,36 +32,78 @@ function referenceCallout(ref) {
   return ref.maintained ? "Not found · kept" : "Not found";
 }
 
-function comparisonLines(text) {
-  // Field separator commas are formatting, including those added before annotations.
-  for (const field of readFields(text).reverse()) {
-    if (text[field.to - 1] === ",") text = text.slice(0, field.to - 1) + text.slice(field.to);
-  }
-  return Text.of(text.split("\n").map(line => line.trim()));
-}
-
-// Positions belong to the editor document, and move with its transactions.
-export function changedLines(doc, ref) {
-  const originalLines = ref.original.replace(/\r\n?/g, "\n").split("\n");
+function lineChanges(doc, ref) {
+  const original = Text.of(ref.original.replace(/\r\n?/g, "\n").split("\n"));
   const current = Text.of(doc.sliceString(ref.from, ref.to).split("\n"));
-  // The BibTeX writer uses tabs. Indentation is not a metadata correction.
-  const before = comparisonLines(originalLines.join("\n"));
-  const after = comparisonLines(current.toString());
+  const fieldEndings = new Set(readFields(original.toString()).map(field => original.lineAt(field.valueTo).number));
+  const before = Array.from({length: original.lines}, (_, index) => ({
+    text: original.line(index + 1).text.trim(), separator: fieldEndings.has(index + 1),
+  }));
+  const after = Array.from({length: current.lines}, (_, index) => current.line(index + 1).text.trim());
+  // Only the immutable original needs to parse. Typing may temporarily break BibTeX.
+  const parts = diffArrays(before, after, {comparator: (old, text) => old.separator
+    ? old.text.replace(/,$/, "") === text.replace(/,$/, "") : old.text === text});
   const lines = new Map();
-  for (const change of presentableDiff(before.toString(), after.toString(), {timeout: 20})) {
-    const original = originalLines.slice(before.lineAt(change.fromA).number - 1,
-      before.lineAt(Math.max(change.fromA, change.toA - 1)).number).join("\n");
-    const first = after.lineAt(change.fromB).number;
-    const last = after.lineAt(Math.max(change.fromB, change.toB - 1)).number;
-    for (let number = first; number <= last; number++) {
-      const line = after.line(number);
-      if (change.fromA === change.toA && line.to === change.fromB) continue;
-      const position = doc.lineAt(ref.from + current.line(number).from).from;
-      const added = change.fromA === change.toA && line.from >= change.fromB && line.to <= change.toB;
-      lines.set(position, [...new Set([...(lines.get(position) || []), ...(added ? [] : [original])])]);
+  const fieldName = text => /^\s*([\w-]+)\s*=/.exec(text)?.[1].toLowerCase();
+  const position = index => doc.lineAt(ref.from + current.line(index + 1).from).from;
+  let oldIndex = 0, newIndex = 0;
+  for (let part = 0; part < parts.length;) {
+    if (!parts[part].added && !parts[part].removed) {
+      oldIndex += parts[part].count;
+      newIndex += parts[part++].count;
+      continue;
+    }
+    const removed = [], added = [];
+    while (part < parts.length && (parts[part].added || parts[part].removed)) {
+      const change = parts[part++];
+      for (let count = 0; count < change.count; count++) {
+        if (change.removed) removed.push(oldIndex++);
+        else added.push(newIndex++);
+      }
+    }
+    for (const index of added) lines.set(position(index), {changed: true, originals: [], removed: []});
+    const available = [...added];
+    let previous;
+    for (const index of removed) {
+      const text = original.line(index + 1).text;
+      const name = fieldName(text);
+      const match = available.findIndex(candidate => fieldName(current.line(candidate + 1).text) === name);
+      let target;
+      if (match >= 0) target = available.splice(match, 1)[0];
+      else if (removed.length === 1 && added.length === 1) target = available.shift();
+      else if (!name) target = previous;
+      if (target !== undefined) {
+        lines.get(position(target)).originals.push(text);
+        previous = target;
+      } else {
+        // A deletion is shown before the next row; that untouched row gets no action.
+        const next = added.find(candidate => candidate > (previous ?? -1)) ?? newIndex;
+        const anchor = position(Math.min(next, current.lines - 1));
+        if (!lines.has(anchor)) lines.set(anchor, {changed: false, originals: [], removed: []});
+        lines.get(anchor).removed.push(text);
+      }
     }
   }
   return lines;
+}
+
+export function changedLines(doc, ref) {
+  return new Map([...lineChanges(doc, ref)].map(([position, line]) =>
+    [position, [...line.originals, ...line.removed]]));
+}
+
+function referenceFields(doc, ref, changes) {
+  const parsed = readFields(doc.sliceString(ref.from, ref.to), ref.from);
+  if (parsed.length || !ref.fields) return parsed;
+  // Keep known field boundaries while a user is halfway through a syntax edit.
+  return ref.fields.map(field => {
+    const mapped = {...field};
+    for (const key of ["from", "to", "nameFrom", "nameTo", "valueFrom", "valueTo"]) {
+      mapped[key] = changes.mapPos(field[key], key.endsWith("To") || key === "to" ? 1 : -1);
+    }
+    mapped.name = doc.sliceString(mapped.nameFrom, mapped.nameTo).toLowerCase();
+    return mapped;
+  }).filter(field => /^[\w-]+$/.test(field.name));
 }
 
 class OriginalLine extends WidgetType {
@@ -163,7 +205,7 @@ export function acceptProposal(view, key, field) {
   const changes = proposalChanges(view.state.doc, ref, field);
   if (!changes.length) return false;
   const doc = view.state.doc;
-  const fields = readFields(doc.sliceString(ref.from, ref.to), ref.from);
+  const fields = ref.fields;
   const target = fields.find(item => item.name === field);
   const proposal = fields.find(item => item.name === `x-suggested-${field}`);
   const acceptance = {before: target ? doc.sliceString(target.valueFrom, target.valueTo) : null,
@@ -195,9 +237,11 @@ export function revertLine(view, key, position) {
   if (!ref || pendingRemoval(ref)) return false;
   const doc = view.state.doc;
   const line = doc.lineAt(position);
-  if (!changedLines(doc, ref).has(line.from)) return false;
-  const field = readFields(doc.sliceString(ref.from, ref.to), ref.from).find(item =>
+  const changeInfo = lineChanges(doc, ref).get(line.from);
+  if (!changeInfo?.changed) return false;
+  const fields = ref.fields.filter(item =>
     doc.lineAt(item.nameFrom).number <= line.number && doc.lineAt(item.valueTo).number >= line.number);
+  const field = fields.length === 1 ? fields[0] : null;
   if (field && ref.accepted[field.name]) {
     const changes = cancelProposalChanges(doc, ref, field.name, ref.accepted[field.name]);
     if (!changes.length) return false;
@@ -209,11 +253,15 @@ export function revertLine(view, key, position) {
   let change;
   if (field) {
     const original = readFields(ref.original).find(item => item.name === field.name);
-    change = original
-      ? {from: field.valueFrom, to: field.valueTo, insert: ref.original.slice(original.valueFrom, original.valueTo)}
-      : {from: field.from, to: field.to, insert: ""};
+    if (original && doc.sliceString(field.nameFrom, field.valueFrom).trim() === ref.original.slice(original.nameFrom, original.valueFrom).trim()) {
+      change = {from: field.valueFrom, to: field.valueTo, insert: ref.original.slice(original.valueFrom, original.valueTo)};
+    } else if (changeInfo.originals.length) {
+      change = {from: line.from, to: line.to, insert: changeInfo.originals.join("\n")};
+    } else {
+      change = {from: field.from, to: field.to, insert: ""};
+    }
   } else {
-    const originals = changedLines(doc, ref).get(line.from);
+    const originals = changeInfo.originals;
     change = originals.length ? {from: line.from, to: line.to, insert: originals.join("\n")}
       : {from: line.from, to: Math.min(line.to + 1, doc.length), insert: ""};
   }
@@ -247,7 +295,7 @@ function reviewState(doc, references) {
     decorations.push(Decoration.widget({widget: new ReferenceHeading(index + 1, ref.key, referenceCallout(ref)), block: true, side: -1}).range(ref.from));
     const proposalLines = new Set();
     if (!pendingRemoval(ref)) {
-      const fields = readFields(doc.sliceString(ref.from, ref.to), ref.from);
+      const fields = ref.fields;
       for (const field of fields.filter(item => item.name.startsWith("x-suggested-"))) {
         for (let number = doc.lineAt(field.nameFrom).number; number <= doc.lineAt(Math.max(field.valueFrom, field.valueTo - 1)).number; number++) {
           const position = doc.line(number).from;
@@ -262,12 +310,15 @@ function reviewState(doc, references) {
         decorations.push(Decoration.line({class: "reference-not-found"}).range(doc.line(line).from));
       }
     } else if (["verified", "needs_review"].includes(ref.status)) {
-      for (const [position, originals] of changedLines(doc, ref)) {
-        if (proposalLines.has(position)) continue;
+      for (const [position, line] of lineChanges(doc, ref)) {
+        if (line.removed.length) {
+          decorations.push(Decoration.widget({widget: new OriginalLine(line.removed.join("\n")), block: true, side: -3}).range(position));
+        }
+        if (!line.changed || proposalLines.has(position)) continue;
         decorations.push(Decoration.line({class: "reference-changed"}).range(position));
         decorations.push(Decoration.widget({widget: new LineRevert(ref.key, position), side: -1}).range(position));
-        if (originals.length) {
-          decorations.push(Decoration.widget({widget: new OriginalLine(originals.join("\n")), block: true, side: -3}).range(belowLine(position)));
+        if (line.originals.length) {
+          decorations.push(Decoration.widget({widget: new OriginalLine(line.originals.join("\n")), block: true, side: -3}).range(belowLine(position)));
         }
       }
     }
@@ -289,11 +340,13 @@ export const reviewField = StateField.define({
         if (decision.acceptance) accepted[decision.field] = decision.acceptance;
         else delete accepted[decision.field];
       }
-      return {...ref, accepted,
+      const updated = {...ref, accepted,
         from: transaction.changes.mapPos(ref.from, -1),
         to: transaction.changes.mapPos(ref.to, 1),
         maintained: !excluded.includes(ref.key) && (ref.maintained || kept.includes(ref.key)),
       };
+      updated.fields = referenceFields(transaction.newDoc, updated, transaction.changes);
+      return updated;
     });
     return reviewState(transaction.newDoc, references);
   },
@@ -302,7 +355,8 @@ export const reviewField = StateField.define({
 
 export function referenceReview(references) {
   return [
-    reviewField.init(state => reviewState(state.doc, references.map(ref => ({...ref, maintained: false, accepted: {}})))),
+    reviewField.init(state => reviewState(state.doc, references.map(ref => ({...ref, maintained: false, accepted: {},
+      fields: readFields(state.doc.sliceString(ref.from, ref.to), ref.from)})))),
     invertedEffects.of(transaction => transaction.effects.flatMap(effect => {
       if (effect.is(maintainReference)) return [excludeReference.of(effect.value)];
       if (effect.is(excludeReference)) return [maintainReference.of(effect.value)];

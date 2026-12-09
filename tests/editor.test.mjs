@@ -18,6 +18,121 @@ function stateFor(text = processed, overrides = {}) {
   return createEditorState(text, [reference(text, overrides)]);
 }
 
+function actionLines(state) {
+  const lines = [];
+  state.field(reviewField).decorations.between(0, state.doc.length, (from, _to, value) => {
+    if (value.spec.widget?.constructor.name === "LineRevert") lines.push(state.doc.lineAt(from).number);
+  });
+  return lines;
+}
+
+test("deleting a brace while typing does not add actions to untouched fields", () => {
+  const source = "@article{example,\n  author = {Smith},\n  title = {A title},\n  year = {2024},\n  journal = {A journal}\n}\n";
+  let state = stateFor(source, {original: source.trimEnd()});
+  const from = source.indexOf("Smith}") + 5;
+  state = state.update({changes: {from, to: from + 1}}).state;
+  assert.deepEqual(actionLines(state), [2]);
+  const view = {get state() { return state; }, dispatch(transaction) { state = state.update(transaction).state; }};
+  assert.equal(revertLine(view, "example", state.doc.line(2).from), true);
+  assert.equal(state.doc.toString(), source);
+  assert.deepEqual(actionLines(state), []);
+  assert.equal(undo(view), true);
+  assert.deepEqual(actionLines(state), [2]);
+});
+
+test("editing any value character affects only its own row, even with incomplete syntax", () => {
+  const source = "@article{example,\n  author = {Smith},\n  title = {A title},\n  year = {2024},\n  journal = {A journal}\n}\n";
+  const initial = stateFor(source, {original: source.trimEnd()});
+  for (const field of readFields(source)) {
+    for (let from = field.valueFrom; from < field.valueTo; from++) {
+      if (/\s/.test(source[from])) continue;
+      const edited = initial.update({changes: {from, to: from + 1}}).state;
+      assert.deepEqual(actionLines(edited), [initial.doc.lineAt(from).number], `Deleted ${source[from]} at ${from}`);
+    }
+  }
+});
+
+test("editing a row preserves existing automatic actions and other references", () => {
+  const source = "@article{example,\n  author = {Smith},\n  title = {A title},\n  year = {2024},\n  journal = {A journal}\n}\n";
+  const first = source.replace("  journal", "  volume = {4},\n  journal");
+  const second = source.replace("example", "second");
+  let state = createEditorState(first + "\n" + second, [reference(first, {original: source.trimEnd()}), reference(second, {
+    key: "second", from: first.length + 1, to: first.length + 1 + second.trimEnd().length, original: second.trimEnd(),
+  })]);
+  const baseline = actionLines(state);
+  assert.deepEqual(baseline, [5]);
+  const from = state.doc.toString().indexOf("Smith}") + 5;
+  state = state.update({changes: {from, to: from + 1}}).state;
+  assert.deepEqual(actionLines(state), [2, ...baseline]);
+  assert.equal(state.doc.sliceString(state.field(reviewField).references[1].from), second);
+});
+
+test("incomplete edits preserve yellow proposals and accepting them preserves other text", () => {
+  const source = "@article{example,\n  author = {Smith},\n  year = {2024}\n}\n";
+  const processed = source.replace("  year", "  x-suggested-author = {Jane Smith},\n  year");
+  let state = stateFor(processed, {original: source.trimEnd()});
+  const from = state.doc.toString().indexOf("2024}") + 4;
+  state = state.update({changes: {from, to: from + 1}}).state;
+  const proposals = [];
+  state.field(reviewField).decorations.between(0, state.doc.length, (position, _to, value) => {
+    if (value.spec.class === "reference-proposal") proposals.push(state.doc.lineAt(position).number);
+  });
+  assert.deepEqual(proposals, [3]);
+  assert.deepEqual(actionLines(state), [4]);
+  const view = {get state() { return state; }, dispatch(transaction) { state = state.update(transaction).state; }};
+  assert.equal(acceptProposal(view, "example", "author"), true);
+  assert.match(state.doc.toString(), /author = \{Jane Smith\}/);
+  assert.match(state.doc.toString(), /year = \{2024\n/);
+  assert.equal(revertLine(view, "example", state.doc.line(2).from), true);
+  assert.match(state.doc.toString(), /x-suggested-author = \{Jane Smith\}/);
+});
+
+test("a deleted row does not give the next unchanged row a revert action", () => {
+  let state = stateFor(original);
+  const line = state.doc.line(2);
+  state = state.update({changes: {from: line.from, to: line.to + 1}}).state;
+  assert.deepEqual(actionLines(state), []);
+  const view = {get state() { return state; }, dispatch(transaction) { state = state.update(transaction).state; }};
+  assert.equal(revertLine(view, "example", state.doc.line(2).from), false);
+  assert.equal(undo(view), true);
+  assert.equal(state.doc.toString(), original);
+});
+
+test("an incomplete edited proposal stays yellow but cannot be accepted", () => {
+  const source = "@article{example,\n  author = {Smith}\n}\n";
+  const text = source.replace("{Smith}", "{Smith},\n  x-suggested-author = {Jane Smith}");
+  let state = stateFor(text, {original: source.trimEnd()});
+  const from = state.doc.toString().indexOf("Jane Smith}") + "Jane Smith".length;
+  state = state.update({changes: {from, to: from + 1}}).state;
+  const before = state.doc.toString();
+  const view = {get state() { return state; }, dispatch(transaction) { state = state.update(transaction).state; }};
+  assert.equal(acceptProposal(view, "example", "author"), false);
+  assert.equal(state.doc.toString(), before);
+  assert.deepEqual(actionLines(state), []);
+});
+
+test("reverting a field name or assignment edit restores only that row", () => {
+  for (const replacement of ["authors =", "author "]) {
+    const source = "@article{example,\n  author = {Smith},\n  year = {2024}\n}\n";
+    let state = stateFor(source, {original: source.trimEnd()});
+    const from = source.indexOf("author =");
+    state = state.update({changes: {from, to: from + "author =".length, insert: replacement}}).state;
+    assert.deepEqual(actionLines(state), [2]);
+    assert.deepEqual(changedLines(state.doc, state.field(reviewField).references[0]).get(state.doc.line(2).from), ["  author = {Smith},"]);
+    const view = {get state() { return state; }, dispatch(transaction) { state = state.update(transaction).state; }};
+    assert.equal(revertLine(view, "example", state.doc.line(2).from), true);
+    assert.equal(state.doc.toString(), source);
+  }
+});
+
+test("a revert on a row with multiple fields restores that row", () => {
+  const source = "@article{example, author = {Smith}, year = {2024}}\n";
+  let state = stateFor(source.replace("2024", "2025"), {original: source.trimEnd()});
+  const view = {get state() { return state; }, dispatch(transaction) { state = state.update(transaction).state; }};
+  assert.equal(revertLine(view, "example", 0), true);
+  assert.equal(state.doc.toString(), source);
+});
+
 test("only the changed line is green and has its own original text", () => {
   const state = stateFor();
   const ref = state.field(reviewField).references[0];
@@ -303,6 +418,34 @@ test("adding annotations after the last field does not mark that field as change
   const lines = changedLines(state.doc, state.field(reviewField).references[0]);
   assert.equal(lines.has(state.doc.line(3).from), false);
   assert.equal(lines.has(state.doc.line(4).from), true);
+});
+
+test("a corrected last field shows its original once before added metadata", () => {
+  const source = "@article{example,\n  journal = {Journal of Marketing Research}\n}\n";
+  const text = source.replace("{Journal of Marketing Research}", "{Journal of Marketearch},\n  number = {4},\n  publisher = {SAGE Publications},\n  x-verification-status = {corrected},\n  x-verification-confidence = {1.00}");
+  const state = stateFor(text, {original: source.trimEnd()});
+  const lines = changedLines(state.doc, state.field(reviewField).references[0]);
+  assert.deepEqual(lines.get(state.doc.line(2).from), ["  journal = {Journal of Marketing Research}"]);
+  for (let number = 3; number <= 6; number++) assert.deepEqual(lines.get(state.doc.line(number).from), []);
+  assert.deepEqual([...lines.values()].flat(), ["  journal = {Journal of Marketing Research}"]);
+});
+
+test("adjacent corrections keep originals with their fields when a field is inserted between them", () => {
+  const source = "@article{example,\n  journal = {Old journal},\n  year = {2015}\n}\n";
+  const text = source.replace("Old journal", "New journal").replace("  year = {2015}", "  number = {4},\n  year = {2024}");
+  const state = stateFor(text, {original: source.trimEnd()});
+  const lines = changedLines(state.doc, state.field(reviewField).references[0]);
+  assert.deepEqual(lines.get(state.doc.line(2).from), ["  journal = {Old journal},"]);
+  assert.deepEqual(lines.get(state.doc.line(3).from), []);
+  assert.deepEqual(lines.get(state.doc.line(4).from), ["  year = {2015}"]);
+});
+
+test("multiline corrections show each original row only once", () => {
+  const source = "@article{example,\n  author = {First Author and\n    Second Author},\n  year = {2020}\n}\n";
+  const text = source.replace("First Author", "Changed First Author").replace("Second Author", "Changed Second Author and\n    Third Author");
+  const state = stateFor(text, {original: source.trimEnd()});
+  const originals = [...changedLines(state.doc, state.field(reviewField).references[0]).values()].flat();
+  assert.deepEqual(originals, ["  author = {First Author and", "    Second Author},"]);
 });
 
 test("search skips excluded references and updates after keep and undo", () => {

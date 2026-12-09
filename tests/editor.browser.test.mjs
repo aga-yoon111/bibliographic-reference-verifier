@@ -75,6 +75,69 @@ test("clicking and typing edits the selected field without removing line breaks"
   }
 });
 
+test("typing incomplete BibTeX changes only its own controls and leaves other references alone", async () => {
+  const original = "@article{found,\n  author = {Smith},\n  title = {A title},\n  year = {2024},\n  journal = {A journal}\n}\n";
+  const processed = original.replace("  title", "  x-suggested-author = {Jane Smith},\n  title");
+  const second = original.replace("found", "second").replace("Smith", "Other Author");
+  const references = [
+    {key: "found", from: 0, to: processed.trimEnd().length, original: original.trimEnd()},
+    {key: "second", from: processed.length + 1, to: processed.length + 1 + second.trimEnd().length, original: second.trimEnd()},
+  ].map(ref => ({...ref, status: "verified", source: "crossref", confidence: 1, issues: [], warnings: []}));
+  const browser = await chromium.launch({executablePath: process.env.BIB_TEST_BROWSER || undefined});
+  try {
+    const page = await browser.newPage({viewport: {width: 1200, height: 1000}});
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await mountEditor(page, {processed: processed + "\n" + second, references, filename: "typing.bib"});
+    assert.equal(await page.locator(".line-revert").count(), 0);
+    await clickText(page, "author = {Smith}", "Smith}", 5);
+    await page.keyboard.press("Delete");
+    assert.deepEqual(await page.locator(".reference-changed").allTextContents(), ["−  author = {Smith,"]);
+    assert.equal(await page.locator(".line-revert").count(), 1);
+    assert.equal(await page.locator(".original-line").count(), 1);
+    assert.equal(await page.getByRole("button", {name: "Accept author proposal"}).count(), 1);
+    await page.getByRole("button", {name: "Revert this field to original"}).click();
+    assert.equal(await page.locator(".line-revert").count(), 0);
+    assert.equal(await page.locator(".original-line").count(), 0);
+    await page.getByRole("button", {name: "Undo", exact: true}).click();
+    assert.equal(await page.locator(".line-revert").count(), 1);
+    await page.getByRole("button", {name: "Undo", exact: true}).click();
+    assert.equal(await page.locator(".line-revert").count(), 0);
+    const downloading = page.waitForEvent("download");
+    await page.locator("[data-download]").click();
+    const download = await downloading;
+    assert.equal(await readFile(await download.path(), "utf8"), processed + "\n" + second);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("a journal correction shows one original row while added fields stay editable", async () => {
+  const original = "@article{found,\n  year = {2021},\n  journal = {Journal of Marketing Research}\n}\n";
+  const processed = original.replace("{Journal of Marketing Research}", "{Journal of Marketearch},\n  number = {4},\n  publisher = {SAGE Publications},\n  x-verification-status = {corrected},\n  x-verification-confidence = {1.00}");
+  const references = [{key: "found", from: 0, to: processed.trimEnd().length, original: original.trimEnd(),
+    status: "verified", source: "crossref", confidence: 1, warnings: [], issues: []}];
+  const browser = await chromium.launch({executablePath: process.env.BIB_TEST_BROWSER || undefined});
+  try {
+    const page = await browser.newPage({viewport: {width: 1200, height: 900}});
+    await mountEditor(page, {processed, references, filename: "journal.bib"});
+    const preview = page.locator(".original-line");
+    assert.equal(await preview.count(), 1);
+    assert.match(await preview.innerText(), /journal = \{Journal of Marketing Research\}/);
+    assert.match(await preview.evaluate(element => element.previousElementSibling.textContent), /journal = \{Journal of Marketearch\}/);
+    await clickText(page, "number = {4}", "4");
+    await page.keyboard.type("1");
+    assert.equal(await preview.count(), 1);
+    const downloading = page.waitForEvent("download");
+    await page.locator("[data-download]").click();
+    const download = await downloading;
+    assert.equal(await readFile(await download.path(), "utf8"), processed.replace("number = {4}", "number = {14}"));
+  } finally {
+    await browser.close();
+  }
+});
+
 test("inline proposals and per-line revert work without changing row heights", async () => {
   const original = "@article{found,\n  author = {Original Author},\n  year = {2020}\n}\n";
   const processed = original.replace("year = {2020}", "year = {2020},\n  x-suggested-author = {Proposed Author}");

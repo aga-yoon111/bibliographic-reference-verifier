@@ -35,9 +35,11 @@ export function readFields(text, offset = 0) {
 }
 
 export function proposalChanges(doc, reference, field) {
-  const fields = readFields(doc.sliceString(reference.from, reference.to), reference.from);
+  const fields = reference.fields || readFields(doc.sliceString(reference.from, reference.to), reference.from);
   const proposal = fields.find(item => item.name === `x-suggested-${field}`);
   if (!proposal || proposal.valueFrom === proposal.valueTo) return [];
+  const value = doc.sliceString(proposal.valueFrom, proposal.valueTo);
+  if (readFields(`@misc{proposal, ${proposal.name} = ${value},\n}`).length !== 1) return [];
   const target = fields.find(item => item.name === field);
   if (!target) return [{from: proposal.nameFrom, to: proposal.nameTo, insert: field}];
   return [
@@ -47,7 +49,7 @@ export function proposalChanges(doc, reference, field) {
 }
 
 export function cancelProposalChanges(doc, reference, field, acceptance) {
-  const fields = readFields(doc.sliceString(reference.from, reference.to), reference.from);
+  const fields = reference.fields || readFields(doc.sliceString(reference.from, reference.to), reference.from);
   const target = fields.find(item => item.name === field);
   if (!target) return [];
   const proposalExists = fields.some(item => item.name === `x-suggested-${field}`);
