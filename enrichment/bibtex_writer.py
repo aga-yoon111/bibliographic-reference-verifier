@@ -1,5 +1,5 @@
 from pathlib  import Path
-from copy import deepcopy #function that copies all nested objects inside it without changing the original
+from copy import deepcopy 
 from typing import Any
 
 import bibtexparser
@@ -12,20 +12,21 @@ class BibtexWriteError(Exception):
 def write_enriched_bibtex(
     library: Any,
     approved_updates: dict,
-    #the value is another dictionary with fields to update
     output_path: str | Path,
     input_path: str | Path | None=None
  ) -> Path:
+    """Applies approved field updates and writes the resulting library to a BibTeX file."""
+     
     destination = Path(output_path)
 
-    #Check whether the destination has the .bib extension
+    
     if destination.suffix.lower() != ".bib":
         raise ValueError(
             "The output file must have the .bib extension"
         )
 
 
-    if input_path is not None: #if the original path was provided
+    if input_path is not None:
         source = Path(input_path)
 
         if destination.resolve()==source.resolve():
@@ -36,8 +37,8 @@ def write_enriched_bibtex(
 
     updated_library = deepcopy(library)
 
-    #Organizes the entries by key in a dictionary, where the key of each item is the reference key and the value is the reference (the object)
-    entries_by_key = {} #makes it easier to locate references that need to be changed
+    # Index entries by citation key for lookup.
+    entries_by_key = {} 
     for entry in updated_library.entries:
         entries_by_key[entry.key] = entry
 
@@ -45,15 +46,14 @@ def write_enriched_bibtex(
     unknown_keys = (
         set(approved_updates.keys())- set(entries_by_key.keys())   
     )   
-                                #returns elements that are in the first set but not in the second
+                            
     if unknown_keys:
         raise BibtexWriteError(
             f"References not found: {unknown_keys}"
         )
-
-    #Part 2: making the approved changes to the references
-    for citation_key, changes in approved_updates.items(): #for each key and its corresponding change
-        if not isinstance(changes, dict): #if the changes are not a dictionary
+    # Apply the approved changes to each entry.
+    for citation_key, changes in approved_updates.items(): 
+        if not isinstance(changes, dict):
             raise BibtexWriteError(
                 f"Invalid changes for {citation_key}"
             )
@@ -67,7 +67,7 @@ def write_enriched_bibtex(
                 )
 
             field_name = field_name.strip()
-                                #within, is
+    
             if field_name.lower() in {"key", "entry_type"}:
                 raise BibtexWriteError(
                     f"Changing {field_name} is not allowed."
@@ -78,12 +78,12 @@ def write_enriched_bibtex(
             if new_value is None:
                 continue
 
-            value = str(new_value).strip() #converts the new value into text
+            value = str(new_value).strip() 
 
             if value == "":
                 continue
 
-                        #places the new value in the correct field of the reference
+                   
             entry.set_field(
                 Field(
                     key=field_name,
