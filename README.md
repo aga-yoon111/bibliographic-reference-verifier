@@ -107,16 +107,20 @@ The four modules pass information to each other in a fixed format, so each perso
 
 ## 🚀 Installation & Usage
 
-**You need:** Python 3.10 or newer and an internet connection (to query Crossref and OpenAlex).
+**You need:** Git, Python 3.10 or newer, a web browser, and an internet connection (to query Crossref and OpenAlex). Node.js is only needed if you change the frontend source.
 
-**1. Download the project**
+Run the commands below in a terminal. Use `python3` instead of `python` if that is how Python 3 is installed on your machine; on Windows, you can use `py` to create the environment.
+
+### 1. Download the project
 
 ```bash
 git clone https://github.com/aga-yoon111/bibliographic-reference-verifier.git
 cd bibliographic-reference-verifier
 ```
 
-**2. Create an environment and install the dependencies**
+### 2. Create an environment and install the dependencies
+
+On Linux/macOS or inside WSL:
 
 ```bash
 python -m venv .venv
@@ -124,32 +128,48 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-**3. Configure the academic sources**
+On Windows PowerShell:
 
-Copy `.env.example` to `.env` and fill in `BIB_MAILTO` and, if available, `OPENALEX_API_KEY`. Both the CLI and web app load this file. Credentials stay on the server and are never sent to the browser.
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
 
-**4. Run the web interface**
+If PowerShell blocks activation, use `.\.venv\Scripts\python.exe` instead of `python` in subsequent commands. Activation is a convenience; it is not required when using that executable directly.
 
-After installing the dependencies, run from the repository root:
+### 3. Configure the academic sources
+
+Copy `.env.example` to `.env` in the repository root (`cp .env.example .env` on Linux/macOS/WSL, or `Copy-Item .env.example .env` in PowerShell). If `.env` already exists, edit it rather than replacing it. Open it in a text editor and fill in `BIB_MAILTO` and, if available, `OPENALEX_API_KEY`. Both the CLI and web app load this file. Credentials stay on the server and are never sent to the browser. Keep `BIB_COOKIE_SECURE=false` for local HTTP.
+
+### 4. Run the web interface
+
+With the environment active, run from the repository root on Linux/macOS/WSL:
 
 ```bash
-source .venv/bin/activate
-gunicorn 'app:create_app()'
+python -m gunicorn 'app:create_app()'
 ```
 
 The same server runs the backend and serves the frontend; no separate frontend process or Node.js setup is needed. Stop it with **Ctrl+C**.
 
-Open **http://localhost:8000**. Choose a `.bib` file, wait for the online checks, and review or edit the result in a single dark editor. Gunicorn reads `gunicorn.conf.py` automatically when started from the repository root. It is supported on Linux/macOS; on Windows, use WSL, or use Flask's development server while developing:
+Open **http://localhost:8000** and leave the terminal running while you use the app. Gunicorn reads `gunicorn.conf.py` automatically when started from the repository root. On native Windows, or for local development on any platform, use Flask's development server instead:
 
 ```bash
-flask --app app:create_app run --no-reload
+python -m flask --app 'app:create_app()' run --no-reload --port 8000
 ```
 
-Automatic reload is disabled because a process owns the background queue. Restart the development server after code changes.
+This uses the same **http://localhost:8000** address. Run one server at a time. Automatic reload is disabled because a process owns the background queue. After code or `.env` changes, stop the server with **Ctrl+C** and run the command again. An interrupted analysis must be uploaded again. In a new terminal, return to the repository root and activate the environment again before starting.
+
+### Review and save a file
+
+1. Choose your `.bib` file and click **Check file**.
+2. Wait on the analysis page; it updates automatically when the checks finish. Larger files and provider retries take longer.
+3. Review the green changes, edit or accept yellow proposals, and decide whether to keep red not found references using **Maintain not found reference**.
+4. Click **Download .bib** to save the current result to your computer. Download before closing the tab: manual edits are kept only in that tab.
 
 The web app accepts files up to 5 MB and 500 references by default. One bibliography is analyzed at a time, with room for two waiting uploads. A full queue returns a clear busy message.
 
-The editor shows one processed file. Changed lines are green, with their original text always visible directly below in a non-editable red row labeled **(original)**. Changes only to indentation, trailing whitespace, or field separator commas are ignored. Entirely new lines are green without an original row. Removed text appears below the next affected line. Hover over a green line for a small **−** on its left: it restores that field's original value, or removes a newly added field, without reverting other edits. Long values scroll horizontally so code rows keep a consistent height.
+The editor shows one processed file. Changed lines are green, with their original text always visible directly below in a non-editable red row labeled **(original)**. Changes only to indentation, trailing whitespace, or field separator commas are ignored. Entirely new lines are green without an original row. Deleted lines appear before the next remaining line, without adding a revert control to that line. Hover over a green line for a small **−** on its left: it restores that field's original value, or removes a newly added field, without reverting other edits. Long values scroll horizontally so code rows keep a consistent height.
 
 Each entry has a small **Reference 1**, **Reference 2**, etc. label above it, using the original upload order and citation key. These labels are display-only and are not downloaded. **Ctrl+F** (Cmd+F on macOS) opens search across the complete current file, including entries outside the visible editor area. Red entries awaiting a keep decision are skipped; maintaining them makes them searchable. Use **Enter** / **Shift+Enter** or **Next** / **Previous** to navigate, and **Esc** to close. Original comparison rows and verification details are display-only and are not searched.
 
@@ -163,6 +183,17 @@ Edit the current text directly, use normal undo/redo shortcuts, and click **Down
 
 A missing match is not proof that a publication does not exist. If provider requests fail, the page shows a small incomplete-results notice; full lookup details remain in the JSON report.
 
+### 5. Or run from the terminal
+
+After completing steps 1–3, you can process a file without starting the web server. Replace `references.bib` with the path to your own file; quote paths that contain spaces:
+
+```bash
+python main.py references.bib
+python main.py references.bib -o output/references-processed.bib
+```
+
+Without `-o`, output goes to `output/<input-stem>-processed.bib` relative to the current directory. The JSON report is written alongside it. The input is never overwritten.
+
 ### Editing the frontend
 
 Gunicorn serves a prebuilt local JavaScript bundle, so **Node.js is not required to run or deploy the app**. Only when changing the editor or browser script, use Node.js 20+:
@@ -173,7 +204,7 @@ npm run build
 npm test
 ```
 
-`static/app.js` handles upload state, polling, and downloading. `static/editor.js` configures CodeMirror. `static/review.js` tracks reference ranges through edits, compares lines using CodeMirror's diff function, displays review controls, locks pending removals, and filters downloads. `static/proposals.js` reads field boundaries, places proposals below their fields, and copies accepted values without reformatting other fields. `web_document.py` supplies entry ranges, verification details, and the matched publication from the existing parser and report. Rebuild `static/app.bundle.js` after source changes and include the bundle with the Python app. It makes no CDN requests. Third-party license notices are in `static/editor-licenses.txt`.
+`static/app.js` handles upload state, polling, and downloading. `static/editor.js` configures CodeMirror. `static/review.js` tracks reference ranges through edits, compares complete lines independently of temporary BibTeX syntax errors, displays review controls, locks pending removals, and filters downloads. `static/proposals.js` reads field boundaries, places proposals below their fields, and copies accepted values without reformatting other fields. `web_document.py` supplies entry ranges, verification details, and the matched publication from the existing parser and report. Rebuild `static/app.bundle.js` after source changes and include the bundle with the Python app. It makes no CDN requests. Third-party license notices are in `static/editor-licenses.txt`.
 
 `static/search.js` configures CodeMirror's search with a compact find panel and filters out references awaiting removal. Search reads the complete document rather than only the rendered lines.
 
@@ -184,16 +215,19 @@ npx playwright install chromium
 npm run test:browser
 ```
 
+On Linux, if Playwright reports missing system libraries, install them with `npx playwright install-deps chromium` (this may require administrator access).
+
 Alternatively, set `BIB_TEST_BROWSER` to an installed Chrome/Chromium executable. The browser tests run locally using the bundled editor, without Flask or online catalogue requests. They check field editing, preserved line breaks, yellow proposal editing and acceptance, undo, matched-publication links, and exported text.
 
-**5. Or run from the terminal**
+### Local troubleshooting
 
-```bash
-python main.py references.bib
-python main.py references.bib -o output/references-processed.bib
-```
-
-Without `-o`, output goes to `output/<input-stem>-processed.bib` relative to the current directory. The JSON report is written alongside it. The input is never overwritten.
+| What you see | What to do |
+| --- | --- |
+| `No module named flask` or `No module named gunicorn` | Activate `.venv` and rerun `python -m pip install -r requirements.txt` using that environment. |
+| Port 8000 is already in use | Stop the previous server. For Flask, you can also choose `--port 8001` and open `http://localhost:8001`. |
+| `Another server owns this analysis directory` | Stop the other server using this project before starting a new one. |
+| Online lookups are incomplete | Check the connection and provider credentials in `.env`, then restart and upload again. A failed lookup does not prove a reference is missing. |
+| You need the web analysis report | Find `processed.json` beside `original.bib` and `processed.bib` in `output/analyses/<analysis-id>/`. The ID is in the analysis page URL. These files describe the automatic check; download the editor contents to save manual edits. |
 
 ### Deployment
 
