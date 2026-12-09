@@ -208,17 +208,6 @@ npm test
 
 `static/search.js` configures CodeMirror's search with a compact find panel and filters out references awaiting removal. Search reads the complete document rather than only the rendered lines.
 
-To check actual mouse clicks, typing, and downloads in a headless browser:
-
-```bash
-npx playwright install chromium
-npm run test:browser
-```
-
-On Linux, if Playwright reports missing system libraries, install them with `npx playwright install-deps chromium` (this may require administrator access).
-
-Alternatively, set `BIB_TEST_BROWSER` to an installed Chrome/Chromium executable. The browser tests run locally using the bundled editor, without Flask or online catalogue requests. They check field editing, preserved line breaks, yellow proposal editing and acceptance, undo, matched-publication links, and exported text.
-
 ### Local troubleshooting
 
 | What you see | What to do |
@@ -229,22 +218,7 @@ Alternatively, set `BIB_TEST_BROWSER` to an installed Chrome/Chromium executable
 | Online lookups are incomplete | Check the connection and provider credentials in `.env`, then restart and upload again. A failed lookup does not prove a reference is missing. |
 | You need the web analysis report | Find `processed.json` beside `original.bib` and `processed.bib` in `output/analyses/<analysis-id>/`. The ID is in the analysis page URL. These files describe the automatic check; download the editor contents to save manual edits. |
 
-### Deployment
-
-Deploy this repository as **one Python web service** on Railway or another Linux host:
-
-1. Install `requirements.txt` and use `gunicorn 'app:create_app()'` as the start command.
-2. Set `SECRET_KEY` to a stable random value, configure the academic sources, and set `BIB_COOKIE_SECURE=true` for HTTPS. Generate a secret locally with `python -c 'import secrets; print(secrets.token_hex(32))'`.
-3. Set the health-check path to `/health` and expose the service's `PORT`. The Gunicorn configuration binds to that port, defaulting to 8000 locally.
-4. Exercise upload, waiting status, editing, added/deleted lines, and download through the hosted URL.
-
-Keep **one Gunicorn process**: the application owns one in-process analysis queue. Request threads serve the pages and status checks while a separate analysis thread performs the online lookups. Do not increase `workers` or run multiple instances against the same analysis directory. To scale across processes, move job coordination to an external queue first.
-
-Uploads, results, and job status are stored under `output/analyses/<random-id>/`, outside the public static directory. Files expire 24 hours after completion or failure and are removed during later requests or startup. Only the submitting browser session can access an analysis. The original upload and generated download are fingerprinted; the output is parsed again before publishing. Uploaded text is escaped when displayed.
-
-Unfinished jobs become failed after a restart and require resubmission. Completed analyses remain accessible after a restart only while their storage and session signing key remain available. Hosted storage may be temporary; attach a persistent volume and configure `BIB_ANALYSIS_DIR` if completed files must survive deployments. API cache storage is configured separately through `BIB_CACHE_DIR`.
-
-Configuration:
+### Configuration
 
 | Variable | Default / purpose |
 | --- | --- |
