@@ -9,7 +9,7 @@ class BibtexReadError(Exception):
 
 def load_bibtex_file(
         file_path: str | Path) -> tuple[Any, list[dict[str, Any]]]:
-            """Reads a BibTeX file and returns its library and entries as dictionaries."""
+    """Reads a BibTeX file and returns its library and entries as dictionaries."""
             
     path = Path(file_path)
 
@@ -50,9 +50,13 @@ def load_bibtex_file(
     # Convert parsed entries into the structure used by the project.
     for entry in library.entries: 
 
-        fields = {} 
+        fields = {}
+        field_names = set()
 
         for field in entry.fields:
+            if field.key.lower() in field_names:
+                raise BibtexReadError(f"Reference {entry.key} contains a duplicate field: {field.key}")
+            field_names.add(field.key.lower())
             fields[field.key] = str(field.value) 
 
         record = { 

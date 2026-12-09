@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 from .author_checker import check_authors
 from .candidate_adapter import collect_candidates
@@ -175,7 +176,14 @@ def summarize(results):
     return summary
 
 
-def save_results_json(results, path):
-    with open(path, "w", encoding="utf-8") as handle:
-        json.dump({"summary": summarize(results), "results": results},
-                  handle, ensure_ascii=False, indent=2, default=str)
+def save_results_json(results, path, *, changes=None, warnings=None, integrity=None):
+    report = {"summary": summarize(results), "results": results}
+    if changes is not None:
+        report["changes"] = changes
+    if warnings is not None:
+        report["warnings"] = warnings
+    if integrity is not None:
+        report["integrity"] = integrity
+    destination = Path(path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8")

@@ -58,6 +58,7 @@ def write_enriched_bibtex(
                 f"Invalid changes for {citation_key}"
             )
         entry = entries_by_key[citation_key]
+        existing_fields = {field.key.lower(): field.key for field in entry.fields}
 
         for field_name, new_value in changes.items():
             if not isinstance(field_name, str) or not field_name.strip():
@@ -71,6 +72,8 @@ def write_enriched_bibtex(
                 raise BibtexWriteError(
                     f"Changing {field_name} is not allowed."
                 )       
+
+            field_name = existing_fields.get(field_name.lower(), field_name)
 
             if new_value is None:
                 continue
@@ -87,6 +90,7 @@ def write_enriched_bibtex(
                     value=value
                 )
             )
+            existing_fields[field_name.lower()] = field_name
 
     destination.parent.mkdir(
         parents=True,
